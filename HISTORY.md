@@ -1,5 +1,14 @@
 # HISTORY.md
 
+## 2026-12-03 — 외부 공유로 기록하기 보완 (#10)
+
+- 날짜: 2026-12-03
+- 작업: v2.1.0의 이미지 공유 수신에 텍스트(text/plain) 공유 수신을 더하고, 빈 공유·지원하지 않는 형식 안내, 잠금/온보딩 중 공유 처리, 회전 시 재진입을 고침.
+- 변경 파일: `AndroidManifest.xml`(text/plain SEND 필터), `MainActivity.kt`(인텐트 읽기·한 번만 처리·안내 토스트), `ui/util/SharedContentParser.kt`(신규, 순수 Kotlin 파서), `ui/MarkSceneApp.kt`(pendingShare를 NavHost가 그려진 뒤 처리, 제목/메모 라우트 인자), `ui/screen/CreateRecordScreen.kt`(제목·메모 초기값, 사진 선택 안내), `res/values/strings.xml`, `SharedContentParserTest.kt`(신규).
+- 확인한 결함: 생체 잠금 ON + 이미지 공유 → 인증 성공 콜백에서 NavHost가 아직 없는 navController.navigate 호출(그래프 미설정 예외로 종료 가능). 온보딩 중 공유는 조용히 버려짐. 회전 시 `LaunchedEffect(Unit)`가 다시 돌아 생성 화면이 중복으로 열림.
+- 검증: 로컬 Gradle은 가용 램 부족(약 0.8GB)으로 생략, GitHub Actions(lint·단위 테스트·빌드·에뮬레이터 스모크)로 검증. 실기기 공유 동작은 미확인.
+- 후속 작업: 실기기에서 갤러리·브라우저 → MarkScene 공유 확인.
+
 ## 2026-11-27 — Play 업로드 CI 워크플로 추가
 
 - 날짜: 2026-11-27

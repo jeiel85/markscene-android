@@ -237,4 +237,9 @@
     <string name="camera_rationale_message">사진 촬영을 위해 카메라 권한이 필요합니다. 사진은 기기 내부에만 저장되며, 사용자가 명시적으로 분석을 요청하기 전까지는 외부로 전송되지 않습니다.</string>
     <string name="camera_rationale_continue">권한 요청 계속</string>
     <string name="camera_rationale_cancel">나중에</string>
+    <!-- 다른 앱에서 공유받기 -->
+    <string name="share_receive_empty">공유받은 내용에 사진이나 텍스트가 없어 기록을 만들 수 없습니다.</string>
+    <string name="share_receive_unsupported">지원하지 않는 형식입니다. 사진 또는 텍스트를 공유해 주세요.</string>
+    <string name="share_receive_text_truncated">공유받은 텍스트가 길어 앞부분 %1$d자만 메모에 넣었습니다.</string>
+    <string name="share_receive_text_pick_photo">공유받은 텍스트를 넣었습니다. 기록으로 저장하려면 사진을 선택해 주세요.</string>
 </resources>
