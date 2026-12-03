@@ -76,6 +76,7 @@ import com.markscene.app.data.settings.SecurityStore
 import com.markscene.app.data.settings.UserPreferences
 import com.markscene.app.ui.screen.CompareScreen
 import com.markscene.app.ui.screen.CreateRecordScreen
+import com.markscene.app.ui.util.SharedContent
 import com.markscene.app.ui.screen.OnboardingScreen
 import com.markscene.app.ui.screen.PrivacyDashboardScreen
 import com.markscene.app.ui.screen.PrivacyNoticeScreen
@@ -99,6 +100,8 @@ import java.util.UUID
 private const val TODAY_ROUTE = "today"
 private const val CREATE_RECORD_ROUTE = "create_record"
 private const val CREATE_RECORD_SOURCE_ARG = "source"
+private const val CREATE_RECORD_TITLE_ARG = "title"
+private const val CREATE_RECORD_MEMO_ARG = "memo"
 private const val SEARCH_ROUTE = "search"
 private const val RECALL_ROUTE = "recall"
 private const val SETTINGS_ROUTE = "settings"
@@ -204,7 +207,11 @@ private val MIGRATION_9_10 = object : Migration(9, 10) {
 }
 
 @Composable
-fun MarkSceneApp(sharedImageUri: Uri? = null, appBackgrounded: Boolean = false) {
+fun MarkSceneApp(
+    sharedContent: SharedContent.Record? = null,
+    onSharedContentHandled: () -> Unit = {},
+    appBackgrounded: Boolean = false
+) {
     val context = LocalContext.current
     val activity = remember(context) {
         var c = context
@@ -258,6 +265,8 @@ fun MarkSceneApp(sharedImageUri: Uri? = null, appBackgrounded: Boolean = false) 
     var isAutoLockEnabled by remember { mutableStateOf(userPrefs.isAutoLockEnabled()) }
     var isAppLocked by remember { mutableStateOf(isBiometricLockEnabled) }
     var backupStatusMessage by remember { mutableStateOf<String?>(null) }
+    // 다른 앱에서 공유받은 내용. 온보딩·잠금이 끝나 메인 화면이 그려진 뒤 한 번만 기록 생성 화면으로 넘긴다.
+    var pendingShare by remember { mutableStateOf(sharedContent) }
 
     // Apply global FLAG_SECURE when user opts in.
     SecureScreenEffect(enabled = isScreenshotBlockEnabled)
@@ -284,16 +293,11 @@ fun MarkSceneApp(sharedImageUri: Uri? = null, appBackgrounded: Boolean = false) 
         runCatching {
             if (isBiometricLockEnabled && authenticator != null) {
                 authenticator.authenticate(
-                    onSuccess = {
-                        isAppLocked = false
-                        if (sharedImageUri != null && !showOnboarding) {
-                            navController.navigate("$CREATE_RECORD_ROUTE/$SOURCE_IMPORT?uri=${Uri.encode(sharedImageUri.toString())}")
-                        }
-                    },
+                    // 공유받은 내용은 잠금 해제 뒤 NavHost 가 그려진 다음 pendingShare 로 처리한다.
+                    // (잠금 화면에서는 NavHost 가 없어 여기서 navigate 하면 그래프 미설정으로 죽는다.)
+                    onSuccess = { isAppLocked = false },
                     onError = { message -> backupStatusMessage = "인증 실패: $message" }
                 )
-            } else if (sharedImageUri != null && !showOnboarding) {
-                navController.navigate("$CREATE_RECORD_ROUTE/$SOURCE_IMPORT?uri=${Uri.encode(sharedImageUri.toString())}")
             }
         }.onFailure { e ->
             backupStatusMessage = "초기화 중 오류: ${e.message}"
@@ -478,6 +482,12 @@ fun MarkSceneApp(sharedImageUri: Uri? = null, appBackgrounded: Boolean = false) 
                     openSettingsAfterOnboarding = false
                 }
             }
+            LaunchedEffect(pendingShare) {
+                val share = pendingShare ?: return@LaunchedEffect
+                pendingShare = null
+                onSharedContentHandled()
+                navController.navigate(sharedRecordRoute(share))
+            }
 
             NavHost(
                 navController = navController,
@@ -495,12 +505,19 @@ fun MarkSceneApp(sharedImageUri: Uri? = null, appBackgrounded: Boolean = false) 
                     )
                 }
                 composable(
-                    route = "$CREATE_RECORD_ROUTE/{$CREATE_RECORD_SOURCE_ARG}?uri={$DETAIL_ID_ARG}",
-                    arguments = listOf(navArgument(CREATE_RECORD_SOURCE_ARG) { type = NavType.StringType }, navArgument(DETAIL_ID_ARG) { type = NavType.StringType; nullable = true; defaultValue = null })
+                    route = "$CREATE_RECORD_ROUTE/{$CREATE_RECORD_SOURCE_ARG}?uri={$DETAIL_ID_ARG}&$CREATE_RECORD_TITLE_ARG={$CREATE_RECORD_TITLE_ARG}&$CREATE_RECORD_MEMO_ARG={$CREATE_RECORD_MEMO_ARG}",
+                    arguments = listOf(
+                        navArgument(CREATE_RECORD_SOURCE_ARG) { type = NavType.StringType },
+                        navArgument(DETAIL_ID_ARG) { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument(CREATE_RECORD_TITLE_ARG) { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument(CREATE_RECORD_MEMO_ARG) { type = NavType.StringType; nullable = true; defaultValue = null }
+                    )
                 ) { backStackEntry ->
                     val source = backStackEntry.arguments?.getString(CREATE_RECORD_SOURCE_ARG).orEmpty()
                     val initialUri = backStackEntry.arguments?.getString(DETAIL_ID_ARG)?.let { Uri.parse(it) }
-                    CreateRecordScreen(source = source, initialImageUri = initialUri, localImageTagger = localTagger, textRecognizer = textRecognizer, onSave = { record -> scope.launch { repository.saveRecord(record); navigateToTopLevel(SEARCH_ROUTE) } }, onLearnTagCorrection = { original, corrected -> scope.launch { val dao = database.tagCorrectionDao(); val existing = dao.getCorrection(original); if (existing != null) { dao.upsert(existing.copy(correctedName = corrected, usageCount = existing.usageCount + 1, updatedAt = System.currentTimeMillis())) } else { dao.upsert(TagCorrectionEntity(original, corrected)) } } }, onSaveMemoryTypes = { recordId, memoryTypes, isWorthRecalling -> scope.launch { val now = System.currentTimeMillis(); val primaryType = memoryTypes.firstOrNull(); repository.saveMemoryContext(MemoryContext(id = UUID.randomUUID().toString(), recordId = recordId, primaryMemoryType = primaryType, mood = null, energy = null, contextType = null, isWorthRecalling = isWorthRecalling, recallReason = if (isWorthRecalling) "사용자 지정" else null, createdAt = now, updatedAt = now)); repository.saveMemoryTypes(recordId, memoryTypes, MemorySource.User, true) } }, onBack = { navigateBackByDepth() })
+                    val initialTitle = backStackEntry.arguments?.getString(CREATE_RECORD_TITLE_ARG)
+                    val initialMemo = backStackEntry.arguments?.getString(CREATE_RECORD_MEMO_ARG)
+                    CreateRecordScreen(source = source, initialImageUri = initialUri, initialTitle = initialTitle, initialMemo = initialMemo, localImageTagger = localTagger, textRecognizer = textRecognizer, onSave = { record -> scope.launch { repository.saveRecord(record); navigateToTopLevel(SEARCH_ROUTE) } }, onLearnTagCorrection = { original, corrected -> scope.launch { val dao = database.tagCorrectionDao(); val existing = dao.getCorrection(original); if (existing != null) { dao.upsert(existing.copy(correctedName = corrected, usageCount = existing.usageCount + 1, updatedAt = System.currentTimeMillis())) } else { dao.upsert(TagCorrectionEntity(original, corrected)) } } }, onSaveMemoryTypes = { recordId, memoryTypes, isWorthRecalling -> scope.launch { val now = System.currentTimeMillis(); val primaryType = memoryTypes.firstOrNull(); repository.saveMemoryContext(MemoryContext(id = UUID.randomUUID().toString(), recordId = recordId, primaryMemoryType = primaryType, mood = null, energy = null, contextType = null, isWorthRecalling = isWorthRecalling, recallReason = if (isWorthRecalling) "사용자 지정" else null, createdAt = now, updatedAt = now)); repository.saveMemoryTypes(recordId, memoryTypes, MemorySource.User, true) } }, onBack = { navigateBackByDepth() })
                 }
                 composable(SEARCH_ROUTE) {
                     val allTags = remember(visibleRecords) {
@@ -866,4 +883,15 @@ fun MarkSceneApp(sharedImageUri: Uri? = null, appBackgrounded: Boolean = false) 
             }
         }
     }
+}
+
+/** 공유받은 내용을 기록 생성 화면 경로로 만든다. 값은 쿼리 인자로 넘기므로 모두 인코딩한다. */
+private fun sharedRecordRoute(share: SharedContent.Record): String {
+    val query = listOfNotNull(
+        share.imageUri?.let { "uri=${Uri.encode(it)}" },
+        share.title?.let { "$CREATE_RECORD_TITLE_ARG=${Uri.encode(it)}" },
+        share.memo?.let { "$CREATE_RECORD_MEMO_ARG=${Uri.encode(it)}" }
+    )
+    val base = "$CREATE_RECORD_ROUTE/$SOURCE_IMPORT"
+    return if (query.isEmpty()) base else "$base?${query.joinToString("&")}"
 }

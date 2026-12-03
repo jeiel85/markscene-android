@@ -114,6 +114,8 @@ private fun DraggableTagFlow(
 fun CreateRecordScreen(
     source: String,
     initialImageUri: Uri? = null,
+    initialTitle: String? = null,
+    initialMemo: String? = null,
     localImageTagger: LocalImageTagger,
     textRecognizer: TextRecognizer,
     onSave: (PhotoRecord) -> Unit,
@@ -129,13 +131,17 @@ fun CreateRecordScreen(
     val defaultSpaces = listOf("책상", "주방", "창고", "아이방", "사무실", "거실", "기타")
 
     var imageUri by remember { mutableStateOf<Uri?>(initialImageUri) }
-    var title by remember { mutableStateOf("") }
-    var memo by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf(initialTitle.orEmpty()) }
+    var memo by remember { mutableStateOf(initialMemo.orEmpty()) }
     var selectedSpace by remember { mutableStateOf<String?>(null) }
     var audioMemoUri by remember { mutableStateOf<Uri?>(null) }
     var ocrText by remember { mutableStateOf<String?>(null) }
     var customTag by remember { mutableStateOf("") }
-    var statusText by remember { mutableStateOf("") }
+    // 다른 앱에서 텍스트만 공유받은 경우: 기록에는 사진이 필요하므로 사진을 고르라고 안내한다.
+    val sharedTextOnly = initialImageUri == null && (!initialTitle.isNullOrBlank() || !initialMemo.isNullOrBlank())
+    var statusText by remember {
+        mutableStateOf(if (sharedTextOnly) context.getString(R.string.share_receive_text_pick_photo) else "")
+    }
     var isAnalyzing by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var showCameraRationale by remember { mutableStateOf(false) }
