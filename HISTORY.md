@@ -1,5 +1,26 @@
 # HISTORY.md
 
+## 2026-12-26 — 완성도 점검 결함 수정 + v2.6.12 릴리스 준비
+
+- 날짜: 2026-12-26
+- 작업: 완성도 점검에서 나온 결함(데이터 손실 1, 크래시 1, 동작하지 않는 기능·가짜 성공 표시 다수)을 코드로 확인한 뒤 고치고 v2.6.12 / 272로 정리. PR #27.
+- 변경 파일:
+  1. 데이터 손실: `ui/util/StorageCleaner.kt`(정리 대상을 `cacheDir`로 한정. 이전에는 `filesDir/records`의 7일 지난 사진을 삭제).
+  2. 저장·삭제: `core/database/RecordDao.kt`(Upsert, 기록 수), `data/record/RoomRecordRepository.kt`(`saveRecordWithMemory`, 삭제 시 태그·FTS 정리), `data/record/RecordFileStore.kt`(신규), `ui/screen/CreateRecordScreen.kt`, `ui/screen/RecordDetailScreen.kt`, `ui/screen/RecordListScreen.kt`.
+  3. 검색·다시 보기: `data/record/RecordSearch.kt`(신규, `RecordSearch`·`RecallSelector`), `core/database/MemoryContextDao.kt`, `ui/screen/RecallScreen.kt`.
+  4. 잠금: `ui/security/AutoLockPolicy.kt`(신규), `MainActivity.kt`, `ui/MarkSceneApp.kt`(수명 주기 관찰, 잠금 화면 뒤 상태 보존).
+  5. 공유·자르기·오디오: `ui/util/SocialShareHelper.kt`, `res/xml/file_paths.xml`, `ui/util/ImageCropper.kt`, `ui/util/ImageOptimizer.kt`, `ui/util/AudioMemoStore.kt`(신규).
+  6. 백업: `data/backup/BackupManager.kt`(`extras.json`·`audio/` 항목, 이름 검사, 결과 요약), `core/model/MemoryContext.kt`(직렬화), `data/settings/UserPreferences.kt`(마지막 백업 시각).
+  7. 위젯·모델 다운로드: `widget/MarkSceneWidget.kt`, `widget/WidgetRecordCount.kt`(신규), `ai/provider/LocalVlmDownloader.kt`(신규).
+  8. 제거: `ui/util/GalleryHideHelper.kt`, 설정의 EXIF·갤러리 숨김 스위치와 관련 설정 키·문구, 상세 화면 크롭·갤러리 숨김 버튼.
+  9. 문서·CI: `README.md`, `docs/STORE_LISTING_KO.md`, `docs/index.html`, `docs/privacy/index.html`, `docs/PRIVACY_POLICY.md`, `RELEASE_SETUP.md`, `store-assets/MarkScene_v2.5.0_playstore_listing.txt`, `.agent/epic4_sec_priv.md`, `.github/scripts/run_emulator_checks.sh`(계측 테스트 결과 확인).
+- 데이터 형식: DB 스키마 변경 없음(DAO 쿼리만 추가). 백업 ZIP에 `extras.json`과 `audio/` 항목을 더했고 `data.json`·`images/`는 그대로라 예전 백업을 그대로 읽음. 예전 버전 앱은 새 항목을 무시함.
+- 되살릴 수 없는 것: 이미 삭제된 7일 지난 기록 사진, 이전 버전에서 붙인 오디오 메모(원본 URI만 남아 있음).
+- 검증: 로컬 Gradle·에뮬레이터는 가용 램 부족으로 생략, PR #27의 GitHub Actions(lint·단위 테스트·빌드·API 30 에뮬레이터 통합·스모크)로 검증. 실기기 확인 없음.
+- 후속 작업:
+  - 실기기 확인: 자동 잠금(사진 선택기 왕복 포함)과 잠금 해제 뒤 입력 내용 유지, 공유 시트, 위젯 숫자와 '+ 기록하기', 카메라 시작 실패 안내, 새 기록 화면 회전, 모델 다운로드 중 회전, 백업→복구, 오디오 메모 재생.
+  - 남긴 것: 생체 잠금을 켠 채 화면을 돌리면 다시 잠김, 잠금 화면에서 인증 창이 자동으로 뜨지 않음, 모델 다운로드 이어받기·앱 종료 뒤 계속 받기 없음, 연결되지 않은 화면(Smart Album·Space Timeline·Compare 등)과 쓰이지 않는 코드, 영어 문구, 저장 뒤 제목·메모·태그 편집.
+
 ## 2026-12-25 — 아이콘 교체 + 대상 API 36 + v2.6.11 릴리스 준비
 
 - 날짜: 2026-12-25

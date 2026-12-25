@@ -37,10 +37,10 @@
     <string name="empty_state_capture">지금 촬영하기</string>
     <string name="empty_state_import">사진 가져오기</string>
     <string name="empty_state_search_title">검색 결과가 없습니다</string>
-    <string name="empty_state_search_desc">다른 키워드로 검색필보세요</string>
+    <string name="empty_state_search_desc">다른 키워드로 검색해 보세요</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_skip">걸너뛰기</string>
+    <string name="onboarding_skip">건너뛰기</string>
     <string name="onboarding_next">다음</string>
     <string name="onboarding_start">시작하기</string>
     <string name="onboarding_title_1">시각적 메모</string>
@@ -65,7 +65,7 @@
     <string name="create_field_tags">태그</string>
     <string name="create_tag_placeholder">태그 직접 입력 후 추가</string>
     <string name="create_image_area">사진 선택 또는 촬영 영역</string>
-    <string name="create_camera_permission">칙\\uB77C 권한이 필요합니다.</string>
+    <string name="create_camera_permission">카메라 권한이 필요합니다.</string>
     <string name="create_save_failed">이미지 처리 실패</string>
 
     <!-- Detail Screen -->
@@ -167,7 +167,7 @@
     <string name="settings_dynamic_colors_desc">배경화면 색상에 맞춰 앱 테마를 자동으로 변경 (Android 12+)</string>
     <string name="settings_true_black">OLED True Black</string>
     <string name="settings_true_black_desc">다크 모드에서 순수한 검은색을 사용해 배터리 절약</string>
-    <string name="settings_restart_onboarding">온볼딩 다시 보기</string>
+    <string name="settings_restart_onboarding">온보딩 다시 보기</string>
     <string name="settings_restart_onboarding_desc">앱 사용 가이드를 다시 확인합니다</string>
 
     <!-- Security -->
@@ -177,13 +177,11 @@
     <string name="biometric_not_available">이 기기는 생체 인식을 지원하지 않습니다.</string>
     <string name="settings_auto_lock">백그라운드 전환 시 자동 잠금</string>
     <string name="settings_auto_lock_desc">앱이 백그라운드로 전환되면 재진입 시 생체 인증 요구</string>
-    <string name="settings_exif_stripping">내보내기 시 EXIF 메타데이터 제거</string>
-    <string name="settings_exif_stripping_desc">사진 내보내기 시 위치정보, 카메라 정보 등 민감한 메타데이터를 자동 삭제</string>
-    <string name="settings_gallery_hide">시스템 갤러리에서 MarkScene 사진 숨기기</string>
-    <string name="settings_gallery_hide_desc">기본 갤러리 앱에서 MarkScene 사진이 표시되지 않도록 .nomedia 파일 생성</string>
     
     <!-- Backup/Restore Results -->
-    <string name="backup_success">백업이 성공적으로 완료되었습니다.</string>
+    <string name="backup_done">기록 %1$d개를 백업했습니다.</string>
+    <string name="backup_missing_images">사진 파일을 찾지 못한 기록 %1$d개는 사진 없이 담겼습니다.</string>
+    <string name="restore_skipped_without_image">백업에 사진이 없는 기록 %1$d개는 건너뛰었습니다.</string>
     <string name="backup_failed">백업 실패: %1$s</string>
     <string name="restore_success">%1$d개의 기록을 복구했습니다.</string>
     <string name="restore_failed">복구 실패: %1$s</string>
@@ -216,6 +214,10 @@
     <!-- Swipe Actions -->
     <string name="swipe_delete_title">기록 삭제</string>
     <string name="swipe_delete_message">\'%1$s\'을(를) 삭제하시겠습니까?</string>
+    <string name="list_filter_today">오늘</string>
+    <string name="list_filter_this_week">이번 주</string>
+    <string name="bulk_delete_message">선택한 기록 %1$d개를 삭제하시겠습니까?</string>
+    <string name="delete_irreversible_notice">사진과 메모가 함께 지워지며 되돌릴 수 없습니다.</string>
 
     <!-- Privacy Dashboard -->
     <string name="settings_privacy_dashboard">개인정보 대시보드</string>
@@ -237,6 +239,25 @@
     <string name="camera_rationale_message">사진 촬영을 위해 카메라 권한이 필요합니다. 사진은 기기 내부에만 저장되며, 사용자가 명시적으로 분석을 요청하기 전까지는 외부로 전송되지 않습니다.</string>
     <string name="camera_rationale_continue">권한 요청 계속</string>
     <string name="camera_rationale_cancel">나중에</string>
+    <string name="create_camera_unavailable">카메라를 시작하지 못했습니다. 다른 앱이 카메라를 쓰고 있는지 확인하거나 사진 가져오기를 이용해 주세요.</string>
+
+    <!-- 홈 화면 위젯 -->
+    <string name="widget_record_count">기록 %1$d개</string>
+
+    <!-- 오디오 메모 -->
+    <string name="create_audio_attached">오디오 메모가 첨부되었습니다.</string>
+    <string name="create_audio_notice">선택한 오디오 파일은 저장할 때 앱 안으로 복사되어 이 기록에만 연결됩니다. 외부 서버로 전송되지 않습니다.</string>
+    <string name="create_audio_copy_failed">오디오 메모를 복사하지 못했습니다. 다른 파일을 고르거나 오디오 메모를 빼고 저장해 주세요.</string>
+
+    <!-- 사진 자르기 -->
+    <string name="create_crop">정사각형으로 자르기</string>
+    <string name="create_crop_done">사진을 정사각형으로 잘랐습니다.</string>
+    <string name="create_crop_failed">사진을 자르지 못했습니다.</string>
+
+    <!-- 기록 공유 -->
+    <string name="detail_share">공유하기</string>
+    <string name="detail_share_failed">공유할 이미지를 만들지 못했습니다. 사진 파일을 확인해 주세요.</string>
+
     <!-- 다른 앱에서 공유받기 -->
     <string name="share_receive_empty">공유받은 내용에 사진이나 텍스트가 없어 기록을 만들 수 없습니다.</string>
     <string name="share_receive_unsupported">지원하지 않는 형식입니다. 사진 또는 텍스트를 공유해 주세요.</string>

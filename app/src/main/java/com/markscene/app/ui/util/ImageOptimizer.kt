@@ -106,7 +106,8 @@ object ImageOptimizer {
         return inSampleSize
     }
 
-    private fun rotateBitmap(bitmap: Bitmap, orientation: Int): Bitmap {
+    /** EXIF 방향값대로 돌린 비트맵을 돌려준다. 돌릴 필요가 없으면 받은 비트맵 그대로다. */
+    internal fun rotateBitmap(bitmap: Bitmap, orientation: Int): Bitmap {
         val matrix = Matrix()
         when (orientation) {
             ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)

@@ -25,6 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,15 +57,15 @@ import com.markscene.app.core.model.MemoryType
 import com.markscene.app.core.model.PhotoRecord
 import com.markscene.app.core.model.PhotoTag
 import com.markscene.app.core.model.TagSource
-import com.markscene.app.ui.util.GalleryHideHelper
+import com.markscene.app.ui.util.AudioMemoStore
 import com.markscene.app.ui.util.ImageCropper
 import com.markscene.app.ui.util.ImageOptimizer
 import com.markscene.app.ui.util.SecureScreenEffect
 import com.markscene.app.ui.component.MemoryTypeChipSection
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
-import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
 /**
@@ -118,9 +121,14 @@ fun CreateRecordScreen(
     initialMemo: String? = null,
     localImageTagger: LocalImageTagger,
     textRecognizer: TextRecognizer,
-    onSave: (PhotoRecord) -> Unit,
+    /**
+     * 기록과 기억 유형을 한 번에 저장한다. 저장에 성공하면 true 를 돌려주고 화면을 떠난다.
+     * 실패하면 false 를 돌려주며, 이 화면이 실패 안내를 띄우고 다시 저장할 수 있게 한다.
+     */
+    onSave: suspend (record: PhotoRecord, memoryTypes: List<String>, isWorthRecalling: Boolean) -> Boolean,
     onLearnTagCorrection: (original: String, corrected: String) -> Unit = { _, _ -> },
-    onSaveMemoryTypes: (recordId: String, memoryTypes: List<String>, isWorthRecalling: Boolean) -> Unit = { _, _, _ -> },
+    /** 사진·오디오 선택기를 띄우기 직전에 알린다(선택기에 다녀오는 동안 자동 잠금을 미루기 위함). */
+    onLaunchExternalPicker: () -> Unit = {},
     onBack: () -> Unit
 ) {
     SecureScreenEffect()
@@ -130,13 +138,16 @@ fun CreateRecordScreen(
     val haptic = LocalHapticFeedback.current
     val defaultSpaces = listOf("책상", "주방", "창고", "아이방", "사무실", "거실", "기타")
 
-    var imageUri by remember { mutableStateOf<Uri?>(initialImageUri) }
-    var title by remember { mutableStateOf(initialTitle.orEmpty()) }
-    var memo by remember { mutableStateOf(initialMemo.orEmpty()) }
-    var selectedSpace by remember { mutableStateOf<String?>(null) }
-    var audioMemoUri by remember { mutableStateOf<Uri?>(null) }
-    var ocrText by remember { mutableStateOf<String?>(null) }
-    var customTag by remember { mutableStateOf("") }
+    // 작성 중인 내용은 화면 회전이나 잠금으로 화면이 다시 만들어져도 남도록 저장 가능한 상태로 둔다.
+    var imageUri by rememberSaveable { mutableStateOf<Uri?>(initialImageUri) }
+    var title by rememberSaveable { mutableStateOf(initialTitle.orEmpty()) }
+    var memo by rememberSaveable { mutableStateOf(initialMemo.orEmpty()) }
+    var selectedSpace by rememberSaveable { mutableStateOf<String?>(null) }
+    var audioMemoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var ocrText by rememberSaveable { mutableStateOf<String?>(null) }
+    var customTag by rememberSaveable { mutableStateOf("") }
+    // 태그 초안을 이미 만든 사진. 화면이 다시 만들어졌을 때 같은 사진을 또 분석해 수정한 태그를 덮어쓰지 않게 한다.
+    var analyzedImageUri by rememberSaveable { mutableStateOf<String?>(null) }
     // 다른 앱에서 텍스트만 공유받은 경우: 기록에는 사진이 필요하므로 사진을 고르라고 안내한다.
     val sharedTextOnly = initialImageUri == null && (!initialTitle.isNullOrBlank() || !initialMemo.isNullOrBlank())
     var statusText by remember {
@@ -147,10 +158,10 @@ fun CreateRecordScreen(
     var showCameraRationale by remember { mutableStateOf(false) }
     var showAudioNotice by remember { mutableStateOf(false) }
     
-    val editableTags = remember { mutableStateListOf<String>() }
-    val originalAiSuggestions = remember { mutableStateListOf<String>() }
-    val selectedMemoryTypes = remember { mutableStateListOf<MemoryType>() }
-    var isWorthRecalling by remember { mutableStateOf(false) }
+    val editableTags = rememberSaveable(saver = StringStateListSaver) { mutableStateListOf<String>() }
+    val originalAiSuggestions = rememberSaveable(saver = StringStateListSaver) { mutableStateListOf<String>() }
+    val selectedMemoryTypes = rememberSaveable(saver = MemoryTypeStateListSaver) { mutableStateListOf<MemoryType>() }
+    var isWorthRecalling by rememberSaveable { mutableStateOf(false) }
 
     val pickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -180,7 +191,7 @@ fun CreateRecordScreen(
     ) { uri ->
         audioMemoUri = uri
         if (uri != null) {
-            statusText = "오디오 메모가 첨부되었습니다."
+            statusText = context.getString(R.string.create_audio_attached)
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
@@ -190,6 +201,7 @@ fun CreateRecordScreen(
 
     LaunchedEffect(imageUri) {
         val uri = imageUri ?: return@LaunchedEffect
+        if (uri.toString() == analyzedImageUri) return@LaunchedEffect
         isAnalyzing = true
         statusText = analyzingMsg
         try {
@@ -197,13 +209,16 @@ fun CreateRecordScreen(
             val ocrResult = textRecognizer.recognizeText(uri)
             
             val suggestionNames = tagsResult.map { it.name }
+            // 사진을 바꾸거나 잘라 다시 분석할 때, 사용자가 직접 넣은 태그는 남긴다.
+            val userAddedTags = editableTags.filter { it !in originalAiSuggestions }
             editableTags.clear()
-            editableTags.addAll(suggestionNames)
+            editableTags.addAll((suggestionNames + userAddedTags).distinct())
             
             originalAiSuggestions.clear()
             originalAiSuggestions.addAll(suggestionNames)
             
             ocrText = ocrResult.getOrNull()
+            analyzedImageUri = uri.toString()
             statusText = doneMsg
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         } catch (e: Exception) {
@@ -244,8 +259,18 @@ fun CreateRecordScreen(
                                     targetFileName = "$recordId.webp"
                                 )
                                 
-                                if (optimizedFile != null) {
-                                    GalleryHideHelper.ensureNoMediaForRecordsDir(context)
+                                // 오디오 메모는 앱 안으로 복사해 둔다(선택기의 URI 는 앱을 다시 켜면 읽을 수 없다).
+                                val pickedAudioUri = audioMemoUri
+                                val audioFile = if (optimizedFile != null && pickedAudioUri != null) {
+                                    AudioMemoStore.importAudio(context, pickedAudioUri, recordId)
+                                } else {
+                                    null
+                                }
+                                if (optimizedFile != null && pickedAudioUri != null && audioFile == null) {
+                                    optimizedFile.delete()
+                                    statusText = context.getString(R.string.create_audio_copy_failed)
+                                    isSaving = false
+                                } else if (optimizedFile != null) {
                                     val tags = editableTags.map { tagName ->
                                         PhotoTag(
                                             id = UUID.randomUUID().toString(),
@@ -258,14 +283,11 @@ fun CreateRecordScreen(
                                             createdAt = now
                                         )
                                     }
-                                    if (selectedMemoryTypes.isNotEmpty() || isWorthRecalling) {
-                                                        onSaveMemoryTypes(recordId, selectedMemoryTypes.map { it.name }, isWorthRecalling)
-                                                    }
-                                                    onSave(
+                                    val saved = onSave(
                                         PhotoRecord(
                                             id = recordId,
                                             imageUri = Uri.fromFile(optimizedFile).toString(),
-                                            audioMemoUri = audioMemoUri?.toString(),
+                                            audioMemoUri = audioFile?.let { Uri.fromFile(it).toString() },
                                             title = title.ifBlank { null },
                                             memo = memo.ifBlank { null },
                                             space = selectedSpace,
@@ -274,8 +296,17 @@ fun CreateRecordScreen(
                                             analysisStatus = AnalysisStatus.LocalComplete,
                                             ocrText = ocrText,
                                             tags = tags
-                                        )
+                                        ),
+                                        selectedMemoryTypes.map { it.name },
+                                        isWorthRecalling
                                     )
+                                    if (!saved) {
+                                        // DB 에 들어가지 못한 사진·오디오 파일을 남겨 두지 않는다.
+                                        optimizedFile.delete()
+                                        audioFile?.delete()
+                                        statusText = context.getString(R.string.create_save_failed)
+                                        isSaving = false
+                                    }
                                 } else {
                                     statusText = context.getString(R.string.create_save_failed)
                                     isSaving = false
@@ -322,20 +353,22 @@ fun CreateRecordScreen(
                     IconButton(
                         onClick = {
                             val currentUri = imageUri ?: return@IconButton
-                            val croppedFile = ImageCropper.cropCenterSquare(context, currentUri)
-                            if (croppedFile != null) {
-                                imageUri = Uri.fromFile(croppedFile)
-                                statusText = "이미지를 정사각형으로 크롭했습니다."
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            } else {
-                                statusText = context.getString(R.string.create_save_failed)
+                            scope.launch {
+                                val croppedFile = ImageCropper.cropCenterSquare(context, currentUri)
+                                if (croppedFile != null) {
+                                    imageUri = Uri.fromFile(croppedFile)
+                                    statusText = context.getString(R.string.create_crop_done)
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                } else {
+                                    statusText = context.getString(R.string.create_crop_failed)
+                                }
                             }
                         },
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(12.dp)
                             .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-                            .semantics { contentDescription = "이미지 크롭" }
+                            .semantics { contentDescription = context.getString(R.string.create_crop) }
                     ) {
                         Icon(Icons.Default.Crop, contentDescription = null, tint = Color.White)
                     }
@@ -377,7 +410,8 @@ fun CreateRecordScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.clickable { 
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                pickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) 
+                                onLaunchExternalPicker()
+                                pickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             }
                         ) {
                             Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
@@ -445,10 +479,11 @@ fun CreateRecordScreen(
                 AlertDialog(
                     onDismissRequest = { showAudioNotice = false },
                     title = { Text("오디오 메모 첨부 안내") },
-                    text = { Text("선택한 오디오 파일은 이 기록에만 연결되며 외부 서버로 자동 전송되지 않습니다.") },
+                    text = { Text(stringResource(R.string.create_audio_notice)) },
                     confirmButton = {
                         TextButton(onClick = {
                             showAudioNotice = false
+                            onLaunchExternalPicker()
                             audioPickerLauncher.launch(arrayOf("audio/*"))
                         }) { Text("확인") }
                     },
@@ -625,11 +660,23 @@ private fun CameraCapturePreview(
     }
 
     LaunchedEffect(lifecycleOwner) {
-        val providerFuture = ProcessCameraProvider.getInstance(context)
-        val cameraProvider = providerFuture.await(cameraExecutor)
-        val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-        cameraProvider.unbindAll()
-        cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture)
+        // 후면 카메라가 없거나 다른 앱이 카메라를 쓰는 중이면 바인딩이 예외를 던진다.
+        try {
+            val providerFuture = ProcessCameraProvider.getInstance(context)
+            val cameraProvider = providerFuture.await(cameraExecutor)
+            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+            val selector = if (cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) {
+                CameraSelector.DEFAULT_BACK_CAMERA
+            } else {
+                CameraSelector.DEFAULT_FRONT_CAMERA
+            }
+            cameraProvider.unbindAll()
+            cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onError(context.getString(R.string.create_camera_unavailable))
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -679,10 +726,20 @@ private fun createCaptureTarget(context: Context): CaptureTarget {
 private const val SOURCE_CAPTURE = "capture"
 private const val SOURCE_IMPORT = "import"
 
+private val StringStateListSaver = listSaver<SnapshotStateList<String>, String>(
+    save = { it.toList() },
+    restore = { it.toMutableStateList() }
+)
+
+private val MemoryTypeStateListSaver = listSaver<SnapshotStateList<MemoryType>, String>(
+    save = { types -> types.map { it.name } },
+    restore = { names -> names.mapNotNull { MemoryType.fromString(it) }.toMutableStateList() }
+)
+
 private suspend fun ListenableFuture<ProcessCameraProvider>.await(
     executor: java.util.concurrent.Executor
 ): ProcessCameraProvider = suspendCoroutine { continuation ->
-    addListener({ continuation.resume(get()) }, executor)
+    addListener({ continuation.resumeWith(runCatching { get() }) }, executor)
 }
 
 private fun Modifier.size(size: androidx.compose.ui.unit.Dp): Modifier = this.width(size).height(size)

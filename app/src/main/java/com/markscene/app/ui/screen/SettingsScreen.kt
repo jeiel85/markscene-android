@@ -53,8 +53,6 @@ fun SettingsScreen(
     isTrueBlackEnabled: Boolean = false,
     isDynamicColorsEnabled: Boolean = false,
     isScreenshotBlockEnabled: Boolean = false,
-    isExifStrippingEnabled: Boolean = true,
-    isGalleryHidden: Boolean = true,
     isAutoLockEnabled: Boolean = false,
     tagCorrections: List<TagCorrectionEntity> = emptyList(),
     weeklyRecap: String? = null,
@@ -63,8 +61,6 @@ fun SettingsScreen(
     onToggleTrueBlack: (Boolean) -> Unit = {},
     onToggleDynamicColors: (Boolean) -> Unit = {},
     onToggleScreenshotBlock: (Boolean) -> Unit = {},
-    onToggleExifStripping: (Boolean) -> Unit = {},
-    onToggleGalleryHide: (Boolean) -> Unit = {},
     onToggleAutoLock: (Boolean) -> Unit = {},
     onImportLocalVlmModel: () -> Unit = {},
     onDeleteLocalVlmModel: () -> Unit = {},
@@ -82,6 +78,7 @@ fun SettingsScreen(
     onOpenPrivacyNotice: () -> Unit,
     onOpenPrivacyDashboard: () -> Unit = {},
     onOpenTutorial: () -> Unit = {},
+    onRestartOnboarding: () -> Unit = {},
     onBack: () -> Unit
 ) {
     SecureScreenEffect()
@@ -563,58 +560,6 @@ fun SettingsScreen(
                         }
                     }
 
-                    // EXIF stripping
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 1.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Icon(Icons.Default.ImageNotSupported, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = stringResource(R.string.settings_exif_stripping), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text(text = stringResource(R.string.settings_exif_stripping_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(
-                                checked = isExifStrippingEnabled,
-                                onCheckedChange = onToggleExifStripping,
-                                colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.semantics { contentDescription = context.getString(R.string.settings_exif_stripping) }
-                            )
-                        }
-                    }
-
-                    // Gallery hide
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 1.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Icon(Icons.Default.HideImage, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = stringResource(R.string.settings_gallery_hide), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text(text = stringResource(R.string.settings_gallery_hide_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(
-                                checked = isGalleryHidden,
-                                onCheckedChange = onToggleGalleryHide,
-                                colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.semantics { contentDescription = context.getString(R.string.settings_gallery_hide) }
-                            )
-                        }
-                    }
-
                     SettingsItem(
                         icon = Icons.Default.Dashboard,
                         title = stringResource(R.string.settings_privacy_dashboard),
@@ -629,24 +574,12 @@ fun SettingsScreen(
                         onClick = onOpenPrivacyNotice
                     )
 
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 1.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Icon(Icons.Default.RestartAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = stringResource(R.string.settings_restart_onboarding), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text(text = stringResource(R.string.settings_restart_onboarding_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
+                    SettingsItem(
+                        icon = Icons.Default.RestartAlt,
+                        title = stringResource(R.string.settings_restart_onboarding),
+                        description = stringResource(R.string.settings_restart_onboarding_desc),
+                        onClick = onRestartOnboarding
+                    )
 
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),

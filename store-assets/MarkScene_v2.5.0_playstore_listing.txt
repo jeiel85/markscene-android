@@ -1,4 +1,4 @@
-<!-- Google Play Console Listing — MarkScene v2.5.0 -->
+<!-- Google Play Console Listing — MarkScene (v2.5.0 에 처음 작성, v2.6.12 기준으로 앱 동작에 맞춰 고침) -->
 
 <!-- ============================================================
      공통정보: 앱 이름, 짧은 설명, 자세한 설명
@@ -53,20 +53,20 @@ ML Kit 온디바이스 라벨링으로 사진 속 물체와 장면을 자동 인
 태그, 제목, 메모, OCR 텍스트, 기억 유형으로 검색 가능합니다. 필터 칩으로 원하는 조건의 기록을 빠르게 찾을 수 있습니다.
 
 🔐 보안 옵션
-EXIF 제거, 갤러리 숨김, 자동 잠금, 앱 전체 스크린샷 차단을 선택할 수 있습니다.
+생체 인증 앱 잠금, 자동 잠금, 앱 전체 스크린샷 차단을 선택할 수 있습니다.
 
 ↗️ 공유와 내보내기
-Polaroid 스타일 공유 템플릿, 이미지 크롭 저장, Markdown/CSV 내보내기를 지원합니다.
+Polaroid 스타일 공유 이미지, ZIP 백업·복구, Markdown/CSV 내보내기를 지원합니다.
 
 ■ 개인정보 보호
-MarkScene은 로컬 우선으로 동작합니다. 사진, 태그, 메모는 기본적으로 기기 내부에만 저장됩니다. 고급 AI 분석 시에만 선택한 이미지가 사용자가 직접 입력한 API Key로 AI 제공자에게 전송됩니다.
+MarkScene은 로컬 우선으로 동작합니다. 사진, 태그, 메모는 기기 내부에만 저장됩니다. 고급 AI 분석도 앱에서 내려받은 로컬 모델로 기기 안에서 처리하며, 사진을 외부 AI 제공자에게 보내지 않습니다.
 
-■ BYOK (Bring Your Own Key) 고급 AI
-Gemini API Key를 등록하면 선택한 사진에 대한 AI 심층 분석(장면 요약, 태그 제안, 기억 유형 추천)을 이용할 수 있습니다. API Key는 Android Keystore에 암호화 저장됩니다.
+■ 로컬 고급 AI
+설정에서 로컬 AI 모델을 내려받으면 선택한 사진의 장면 요약, 추천 태그, 사진에 대한 질문 답변을 기기 안에서 받을 수 있습니다. 외부 AI API Key는 필요하지 않습니다.
 
 ■ 권한
 - 카메라 (사진 촬영 시)
-- 인터넷 (선택 기능인 BYOK AI 분석 시)
+- 인터넷 (선택 기능인 로컬 AI 모델 다운로드 시)
 </FullDesc-ko-KR>
 
 <FullDesc-en-US>
@@ -98,20 +98,20 @@ A daily summary card on the Today screen shows your scene count and top 5 most f
 Search across tags, titles, memos, OCR text, and memory types. Filter chips help you narrow down results instantly.
 
 🔐 Security Options
-Use EXIF removal, gallery hiding, auto-lock, and app-wide screenshot blocking when you want extra protection.
+Use biometric app lock, auto-lock, and app-wide screenshot blocking when you want extra protection.
 
 ↗️ Sharing & Export
-Share with a Polaroid-style template, save square crops, and export records as Markdown or CSV.
+Share with a Polaroid-style image, back up and restore as a ZIP file, and export records as Markdown or CSV.
 
 ■ Privacy First
-MarkScene operates local-first by default. Photos, tags, and memos stay on your device. Only when you choose to run advanced AI analysis is a selected image sent to the AI provider using your own API key.
+MarkScene operates local-first. Photos, tags, and memos stay on your device. Advanced AI analysis also runs on your device with a model downloaded in the app, and photos are never sent to an external AI provider.
 
-■ BYOK Advanced AI
-Bring your own Gemini API key for deep AI analysis: scene summaries, tag suggestions, memory type recommendations. Your key is stored encrypted in the Android Keystore.
+■ On-device Advanced AI
+Download the local AI model in Settings to get scene summaries, tag suggestions, and answers to questions about a photo, all on your device. No external AI API key is needed.
 
 ■ Permissions
 - Camera (for photo capture)
-- Internet (for optional BYOK AI analysis)
+- Internet (for the optional local AI model download)
 </FullDesc-en-US>
 
 <!-- ==========================================================

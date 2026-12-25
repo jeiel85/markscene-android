@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.*
@@ -29,43 +31,67 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.markscene.app.R
+import com.markscene.app.core.model.MemoryType
 import com.markscene.app.core.model.PhotoRecord
+import com.markscene.app.data.record.DateFilter
+import com.markscene.app.data.record.RecordFilter
+import com.markscene.app.data.record.RecordSearch
 import com.markscene.app.ui.component.EmptyStateView
 
 enum class LayoutType { GRID_2, GRID_3, LIST }
+
+/** 검색 화면에 바로 보이는 기억 유형 필터. */
+private val QUICK_MEMORY_TYPES = listOf(
+    MemoryType.Idea,
+    MemoryType.Receipt,
+    MemoryType.Later,
+    MemoryType.Family,
+    MemoryType.Work
+)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecordListScreen(
     records: List<PhotoRecord>,
+    /** 기록 id → 기억 유형 이름 목록. 유형 이름 검색과 유형 필터에 쓴다. */
+    memoryTypesByRecord: Map<String, List<String>> = emptyMap(),
     recentSearches: List<String> = emptyList(),
     allTags: List<String> = emptyList(),
     currentLayout: LayoutType = LayoutType.GRID_2,
-    onSearch: (String) -> Unit,
+    /** 사용자가 검색을 확정했을 때(키보드의 검색, 추천어 선택, 검색 결과 열기) 그 검색어를 알린다. */
+    onSearchSubmitted: (String) -> Unit,
     onDeleteRecords: (List<String>) -> Unit,
     onMoveToSpace: (List<String>, String) -> Unit,
     onOpenDetail: (String) -> Unit,
+    onCapturePhoto: () -> Unit,
+    onImportPhoto: () -> Unit,
     onBack: () -> Unit,
     onLayoutChange: ((LayoutType) -> Unit)? = null,
     onClearRecentSearches: (() -> Unit)? = null
 ) {
     var query by remember { mutableStateOf("") }
     var selectedSpace by remember { mutableStateOf<String?>(null) }
+    var selectedMemoryType by remember { mutableStateOf<MemoryType?>(null) }
+    var dateFilter by remember { mutableStateOf<DateFilter?>(null) }
     var isSearchFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     var layoutType by remember { mutableStateOf(currentLayout) }
     val haptic = LocalHapticFeedback.current
 
     val selectedIds = remember { mutableStateListOf<String>() }
     val isSelectMode = selectedIds.isNotEmpty()
     var showMoveSpaceDialog by remember { mutableStateOf(false) }
+    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
 
     BackHandler(enabled = isSelectMode) {
         selectedIds.clear()
@@ -75,16 +101,22 @@ fun RecordListScreen(
         (records.mapNotNull { it.space } + listOf("책상", "주방", "창고", "아이방", "사무실", "거실")).distinct()
     }
 
-    val filteredRecords = remember(records, query, selectedSpace) {
-        records.filter { record ->
-            val matchesQuery = query.isBlank() ||
-                record.title?.contains(query, ignoreCase = true) == true ||
-                record.memo?.contains(query, ignoreCase = true) == true ||
-                record.ocrText?.contains(query, ignoreCase = true) == true ||
-                record.tags.any { it.name.contains(query, ignoreCase = true) }
-            val matchesSpace = selectedSpace == null || record.space == selectedSpace
-            matchesQuery && matchesSpace
-        }
+    val filteredRecords = remember(records, memoryTypesByRecord, query, selectedSpace, selectedMemoryType, dateFilter) {
+        RecordSearch.filter(
+            records = records,
+            filter = RecordFilter(
+                query = query,
+                space = selectedSpace,
+                memoryType = selectedMemoryType,
+                dateFilter = dateFilter
+            ),
+            memoryTypesByRecord = memoryTypesByRecord,
+            nowMs = System.currentTimeMillis()
+        )
+    }
+    val openDetail: (String) -> Unit = { recordId ->
+        if (query.isNotBlank()) onSearchSubmitted(query.trim())
+        onOpenDetail(recordId)
     }
 
     // Autocomplete suggestions
@@ -132,7 +164,7 @@ fun RecordListScreen(
                                 Icon(Icons.Default.DriveFileMove, contentDescription = null)
                                 Text("이동", style = MaterialTheme.typography.labelSmall)
                             }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onDeleteRecords(selectedIds.toList()); selectedIds.clear() }) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { showBulkDeleteConfirm = true }) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                                 Text("삭제", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                             }
@@ -157,7 +189,7 @@ fun RecordListScreen(
                         Column {
                             TextField(
                                 value = query,
-                                onValueChange = { query = it; onSearch(it) },
+                                onValueChange = { query = it },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .onFocusChanged { focusState: FocusState -> isSearchFocused = focusState.isFocused }
@@ -166,7 +198,7 @@ fun RecordListScreen(
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                                 trailingIcon = {
                                     if (query.isNotBlank()) {
-                                        IconButton(onClick = { query = ""; onSearch("") }) {
+                                        IconButton(onClick = { query = "" }) {
                                             Icon(Icons.Default.Clear, contentDescription = "검색어 지우기")
                                         }
                                     }
@@ -177,6 +209,13 @@ fun RecordListScreen(
                                     disabledContainerColor = Color.Transparent,
                                     focusedIndicatorColor = Color.Transparent,
                                     unfocusedIndicatorColor = Color.Transparent
+                                ),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(
+                                    onSearch = {
+                                        if (query.isNotBlank()) onSearchSubmitted(query.trim())
+                                        focusManager.clearFocus()
+                                    }
                                 ),
                                 singleLine = true
                             )
@@ -199,8 +238,8 @@ fun RecordListScreen(
                                                 .fillMaxWidth()
                                                 .clickable {
                                                     query = suggestion
-                                                    onSearch(suggestion)
-                                                    isSearchFocused = false
+                                                    onSearchSubmitted(suggestion)
+                                                    focusManager.clearFocus()
                                                 }
                                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically
@@ -239,25 +278,31 @@ fun RecordListScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val quickFilters = listOf(
-                        "오늘" to "오늘",
-                        "이번 주" to "이번 주",
-                        "아이디어" to "아이디어",
-                        "영수증" to "영수증",
-                        "나중에 보기" to "나중에 보기",
-                        "가족" to "가족",
-                        "업무" to "업무"
+                    // 날짜 필터: 기록한 날짜로 거른다.
+                    val dateFilters = listOf(
+                        DateFilter.TODAY to R.string.list_filter_today,
+                        DateFilter.THIS_WEEK to R.string.list_filter_this_week
                     )
-                    items(quickFilters) { (label, value) ->
+                    items(dateFilters) { (filter, labelRes) ->
                         FilterChip(
-                            selected = query.contains(value),
+                            selected = dateFilter == filter,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                val newQuery = if (query.contains(value)) query.replace(value, "").trim() else value
-                                onSearch(newQuery)
-                                query = newQuery
+                                dateFilter = if (dateFilter == filter) null else filter
                             },
-                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                            label = { Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall) },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                    // 기억 유형 필터: 저장할 때 고른 유형으로 거른다.
+                    items(QUICK_MEMORY_TYPES) { type ->
+                        FilterChip(
+                            selected = selectedMemoryType == type,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedMemoryType = if (selectedMemoryType == type) null else type
+                            },
+                            label = { Text(type.koreanName, style = MaterialTheme.typography.labelSmall) },
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
@@ -331,11 +376,11 @@ fun RecordListScreen(
             }
 
             if (filteredRecords.isEmpty()) {
-                if (records.isEmpty() && query.isBlank() && selectedSpace == null) {
+                if (records.isEmpty()) {
                     // First-time empty state with illustration
                     EmptyStateView(
-                        onCaptureClick = onBack,
-                        onImportClick = onBack
+                        onCaptureClick = onCapturePhoto,
+                        onImportClick = onImportPhoto
                     )
                 } else {
                     // Search/filter empty state
@@ -381,7 +426,7 @@ fun RecordListScreen(
                                             if (isSelected) selectedIds.remove(record.id) else selectedIds.add(record.id)
                                         } else {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onOpenDetail(record.id)
+                                            openDetail(record.id)
                                         }
                                     },
                                     onLongClick = {
@@ -412,7 +457,7 @@ fun RecordListScreen(
                                         isSelected = isSelected,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onOpenDetail(record.id)
+                                            openDetail(record.id)
                                         },
                                         onLongClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -442,6 +487,32 @@ fun RecordListScreen(
                 }
             }
         }
+    }
+
+    if (showBulkDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showBulkDeleteConfirm = false },
+            title = { Text(stringResource(R.string.swipe_delete_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.bulk_delete_message, selectedIds.size) +
+                        "\n" + stringResource(R.string.delete_irreversible_notice)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showBulkDeleteConfirm = false
+                        onDeleteRecords(selectedIds.toList())
+                        selectedIds.clear()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkDeleteConfirm = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
     }
 
     if (showMoveSpaceDialog) {
@@ -487,7 +558,7 @@ private fun SwipeableGalleryItem(
                     stringResource(
                         R.string.swipe_delete_message,
                         record.title ?: stringResource(R.string.list_untitled)
-                    )
+                    ) + "\n" + stringResource(R.string.delete_irreversible_notice)
                 )
             },
             confirmButton = {

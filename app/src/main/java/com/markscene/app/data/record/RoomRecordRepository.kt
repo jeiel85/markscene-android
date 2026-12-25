@@ -24,6 +24,7 @@ import com.markscene.app.core.model.TagSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 class RoomRecordRepository(
     private val recordDao: RecordDao,
@@ -34,6 +35,9 @@ class RoomRecordRepository(
 ) {
     fun observeRecords(): Flow<List<PhotoRecord>> =
         recordDao.observeAllRecords().map { rows -> rows.map { it.toModel() } }
+
+    /** 저장된 기록 수. 홈 화면 위젯에 보여 준다. */
+    fun observeRecordCount(): Flow<Int> = recordDao.observeRecordCount()
 
     fun search(query: String): Flow<List<PhotoRecord>> =
         recordDao.searchRecords(query).map { rows -> rows.map { it.toModel() } }
@@ -97,7 +101,8 @@ class RoomRecordRepository(
                 )
             }
         )
-        // FTS 인덱스 동기화
+        // FTS 인덱스 동기화 (FTS 테이블에는 고유 키가 없어, 지우고 넣지 않으면 같은 기록이 중복으로 쌓인다)
+        ftsDao.deleteByRecordId(record.id)
         ftsDao.insert(
             RecordFtsEntity(
                 recordId = record.id,
@@ -107,6 +112,32 @@ class RoomRecordRepository(
                 tagsText = record.tags.joinToString(" ") { it.name }
             )
         )
+    }
+
+    /**
+     * 새 기록을 기억 유형·'다시 볼 기록' 표시와 함께 저장합니다.
+     *
+     * memory_contexts 는 photo_records 를 외래 키로 참조하므로 기록을 먼저 넣은 뒤에 넣습니다.
+     * 중간에 실패하면 반쪽만 남지 않도록 호출하는 쪽에서 하나의 트랜잭션으로 묶습니다.
+     */
+    suspend fun saveRecordWithMemory(record: PhotoRecord, memoryTypes: List<String>, isWorthRecalling: Boolean) {
+        saveRecord(record)
+        if (memoryTypes.isEmpty() && !isWorthRecalling) return
+        saveMemoryContext(
+            MemoryContext(
+                id = UUID.randomUUID().toString(),
+                recordId = record.id,
+                primaryMemoryType = memoryTypes.firstOrNull(),
+                mood = null,
+                energy = null,
+                contextType = null,
+                isWorthRecalling = isWorthRecalling,
+                recallReason = if (isWorthRecalling) USER_RECALL_REASON else null,
+                createdAt = record.createdAt,
+                updatedAt = record.updatedAt
+            )
+        )
+        saveMemoryTypes(record.id, memoryTypes, MemorySource.User, true)
     }
 
     suspend fun saveAdvancedAnalysis(analysis: AdvancedAnalysis) {
@@ -176,6 +207,15 @@ class RoomRecordRepository(
             entities.map { it.memoryType }
         }
 
+    /** 기록 id → 그 기록의 기억 유형 이름 목록. */
+    fun observeMemoryTypesByRecord(): Flow<Map<String, List<String>>> =
+        memoryContextDao.observeAllMemoryTypes().map { rows ->
+            rows.groupBy({ it.recordId }, { it.memoryType })
+        }
+
+    /** "다시 볼 기록"으로 표시한 기록 id. */
+    fun observeRecallRecordIds(): Flow<List<String>> = memoryContextDao.observeRecallRecordIds()
+
     suspend fun getMemoryContext(recordId: String): MemoryContext? =
         memoryContextDao.getByRecordId(recordId)?.let { entity ->
             MemoryContext(
@@ -201,6 +241,8 @@ class RoomRecordRepository(
         memoryContextDao.deleteByRecordId(recordId)
         memoryContextDao.deleteMemoryTypesByRecordId(recordId)
         recordDao.deleteRecord(recordId)
+        recordDao.deleteTagsForRecord(recordId)
+        ftsDao.deleteByRecordId(recordId)
     }
 
     suspend fun deleteRecords(recordIds: List<String>) {
@@ -217,6 +259,10 @@ class RoomRecordRepository(
 
     suspend fun updateRecordsSpace(recordIds: List<String>, newSpace: String?) {
         recordDao.updateRecordsSpace(recordIds, newSpace)
+    }
+
+    private companion object {
+        const val USER_RECALL_REASON = "사용자 지정"
     }
 }
 

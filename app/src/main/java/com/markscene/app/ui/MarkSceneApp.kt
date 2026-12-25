@@ -2,6 +2,7 @@ package com.markscene.app.ui
 
 import android.net.Uri
 import android.content.Intent
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,20 +30,26 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -50,12 +57,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.markscene.app.BuildConfig
 import com.markscene.app.R
 import com.markscene.app.ai.provider.LocalVisionModelManager
 import com.markscene.app.ai.provider.LocalVlmAdvancedVisionProvider
+import com.markscene.app.ai.provider.LocalVlmDownloader
 import com.markscene.app.ai.provider.MlKitLocalImageTagger
 import com.markscene.app.ai.provider.MlKitTextRecognizer
 import com.markscene.app.core.database.MarkSceneDatabase
@@ -65,11 +74,12 @@ import com.markscene.app.core.model.AnalysisStatus
 import com.markscene.app.core.model.ChatMessage
 import com.markscene.app.core.model.MemoryContext
 import com.markscene.app.core.model.MemorySource
-import com.markscene.app.core.model.PhotoRecord
 import com.markscene.app.core.model.PhotoTag
 import com.markscene.app.core.model.TagSource
 import com.markscene.app.data.backup.BackupManager
 import com.markscene.app.data.backup.DataExporter
+import com.markscene.app.data.record.RecallSelector
+import com.markscene.app.data.record.RecordFileStore
 import com.markscene.app.data.record.RoomRecordRepository
 import com.markscene.app.data.settings.SecureTokenStore
 import com.markscene.app.data.settings.SecurityStore
@@ -86,15 +96,22 @@ import com.markscene.app.ui.screen.RecordListScreen
 import com.markscene.app.ui.screen.SettingsScreen
 import com.markscene.app.ui.screen.SpaceTimelineScreen
 import com.markscene.app.ui.screen.TodayScreen
+import com.markscene.app.ui.security.AutoLockPolicy
 import com.markscene.app.ui.security.BiometricAuthenticator
 import com.markscene.app.ui.util.SecureScreenEffect
 import com.markscene.app.ui.util.StorageCleaner
-import com.markscene.app.ui.util.GalleryHideHelper
 import com.markscene.app.ui.util.ReviewHelper
+import com.markscene.app.widget.WidgetRecordCount
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 private const val TODAY_ROUTE = "today"
@@ -116,13 +133,12 @@ private const val PRIVACY_ROUTE = "privacy_notice"
 private const val PRIVACY_DASHBOARD_ROUTE = "privacy_dashboard"
 private const val ONBOARDING_ROUTE = "onboarding"
 private const val SMART_ALBUM_ROUTE = "smart_album"
+private const val MAIN_CONTENT_STATE_KEY = "main_content"
 
 private const val SOURCE_CAPTURE = "capture"
 private const val SOURCE_IMPORT = "import"
 
 private val BOTTOM_NAV_ROUTES = setOf(TODAY_ROUTE, SEARCH_ROUTE, RECALL_ROUTE, SETTINGS_ROUTE)
-
-private val RECALL_KEYWORDS = listOf("나중에", "확인", "만들기", "사야 함", "정리", "TODO")
 
 internal fun fallbackRouteAfterBackPop(currentRoute: String?): String? {
     return when {
@@ -131,16 +147,6 @@ internal fun fallbackRouteAfterBackPop(currentRoute: String?): String? {
         currentRoute in BOTTOM_NAV_ROUTES -> TODAY_ROUTE
         else -> TODAY_ROUTE
     }
-}
-
-private fun computeRecallRecords(allRecords: List<PhotoRecord>): List<PhotoRecord> {
-    val keywordLower = RECALL_KEYWORDS.map { it.lowercase() }
-    return allRecords.filter { record ->
-        val memoContains = record.memo?.let { memo ->
-            keywordLower.any { memo.lowercase().contains(it) }
-        } ?: false
-        memoContains
-    }.sortedByDescending { it.createdAt }
 }
 
 private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -209,8 +215,10 @@ private val MIGRATION_9_10 = object : Migration(9, 10) {
 @Composable
 fun MarkSceneApp(
     sharedContent: SharedContent.Record? = null,
-    onSharedContentHandled: () -> Unit = {},
-    appBackgrounded: Boolean = false
+    /** 위젯의 '기록하기'로 열렸을 때 true. 잠금 해제 뒤 촬영 화면으로 바로 간다. */
+    openCaptureOnLaunch: Boolean = false,
+    /** 실행 인텐트의 요청(공유받은 내용, 위젯의 '기록하기')을 처리했음을 알린다. */
+    onLaunchRequestHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = remember(context) {
@@ -242,17 +250,27 @@ fun MarkSceneApp(
     val localVisionModelManager = remember { LocalVisionModelManager(context.applicationContext, userPrefs) }
     val localVlmProvider = remember { LocalVlmAdvancedVisionProvider(context.applicationContext, localVisionModelManager) }
     val repository = remember { RoomRecordRepository(database.recordDao(), database.advancedAnalysisDao(), database.chatMessageDao(), database.memoryContextDao(), database.recordFtsDao()) }
-    val backupManager = remember { BackupManager(context.applicationContext, repository) }
+    val backupManager = remember {
+        BackupManager(
+            context = context.applicationContext,
+            repository = repository,
+            runInTransaction = { block -> database.withTransaction { block() } }
+        )
+    }
+    var lastBackupAt by remember { mutableStateOf(userPrefs.getLastBackupAt()) }
+    val recordFileStore = remember { RecordFileStore(context.applicationContext.filesDir) }
     val authenticator = remember { activity?.let { BiometricAuthenticator(it) } }
 
-    var searchQuery by remember { mutableStateOf("") }
     var showOnboarding by remember { mutableStateOf(!userPrefs.isOnboardingCompleted()) }
     var openSettingsAfterOnboarding by remember { mutableStateOf(false) }
     var localVlmModelName by remember { mutableStateOf(localVisionModelManager.getModelName()) }
     var hasLocalVlmModel by remember { mutableStateOf(localVisionModelManager.getModelPath() != null) }
-    var isLocalVlmModelDownloading by remember { mutableStateOf(false) }
-    var localVlmDownloadedBytes by remember { mutableStateOf(0L) }
-    var localVlmTotalBytes by remember { mutableStateOf(0L) }
+    // 모델 다운로드는 화면이 다시 만들어져도 끊기지 않도록 앱 프로세스 수명의 다운로더에서 돌린다.
+    val vlmDownloader = LocalVlmDownloader.shared
+    val vlmDownloadState by vlmDownloader.state.collectAsState()
+    val isLocalVlmModelDownloading = vlmDownloadState.isDownloading
+    val localVlmDownloadedBytes = vlmDownloadState.downloadedBytes
+    val localVlmTotalBytes = vlmDownloadState.totalBytes
     var hasHuggingFaceToken by remember { mutableStateOf(!secureTokenStore.getHuggingFaceToken().isNullOrBlank()) }
     var isBiometricLockEnabled by remember {
         mutableStateOf(try { securityStore.isBiometricLockEnabled() } catch (e: Exception) { false })
@@ -260,13 +278,39 @@ fun MarkSceneApp(
     var isTrueBlackEnabled by remember { mutableStateOf(userPrefs.useTrueBlackDarkMode()) }
     var isDynamicColorsEnabled by remember { mutableStateOf(userPrefs.useDynamicColors()) }
     var isScreenshotBlockEnabled by remember { mutableStateOf(userPrefs.isScreenshotBlockEnabled()) }
-    var isExifStrippingEnabled by remember { mutableStateOf(userPrefs.isExifStrippingEnabled()) }
-    var isGalleryHidden by remember { mutableStateOf(userPrefs.isGalleryHidden()) }
     var isAutoLockEnabled by remember { mutableStateOf(userPrefs.isAutoLockEnabled()) }
     var isAppLocked by remember { mutableStateOf(isBiometricLockEnabled) }
     var backupStatusMessage by remember { mutableStateOf<String?>(null) }
     // 다른 앱에서 공유받은 내용. 온보딩·잠금이 끝나 메인 화면이 그려진 뒤 한 번만 기록 생성 화면으로 넘긴다.
     var pendingShare by remember { mutableStateOf(sharedContent) }
+    var pendingQuickCapture by remember { mutableStateOf(openCaptureOnLaunch) }
+
+    // 모델 다운로드가 끝나면(그 사이 화면이 다시 만들어졌더라도) 결과를 한 번 안내한다.
+    LaunchedEffect(vlmDownloadState.result) {
+        val result = vlmDownloadState.result ?: return@LaunchedEffect
+        vlmDownloader.consumeResult()
+        if (result.isSuccess) {
+            localVlmModelName = result.getOrNull()
+            hasLocalVlmModel = localVisionModelManager.getModelPath() != null
+            backupStatusMessage = context.getString(
+                R.string.settings_local_vlm_downloaded,
+                localVlmModelName ?: "local model"
+            )
+        } else {
+            backupStatusMessage = context.getString(
+                R.string.settings_local_vlm_failed,
+                result.exceptionOrNull()?.message ?: "unknown"
+            )
+        }
+    }
+
+    // 홈 화면 위젯에 보여 줄 기록 개수를 알려 준다.
+    LaunchedEffect(repository) {
+        val appContext = context.applicationContext
+        repository.observeRecordCount().distinctUntilChanged().collect { count ->
+            WidgetRecordCount.publish(appContext, count)
+        }
+    }
 
     // Apply global FLAG_SECURE when user opts in.
     SecureScreenEffect(enabled = isScreenshotBlockEnabled)
@@ -277,17 +321,33 @@ fun MarkSceneApp(
         StorageCleaner.cleanup(context)
     }
 
-    // Auto-lock: when app returns from background and auto-lock is enabled
-    LaunchedEffect(appBackgrounded) {
-        if (appBackgrounded && isAutoLockEnabled && isBiometricLockEnabled) {
-            isAppLocked = true
+    // 자동 잠금: 앱이 백그라운드로 갈 때마다 잠근다. 잠그면 아래 본문(NavHost)이 화면에서 빠지고
+    // 잠금 화면만 남으며, 본문의 저장 가능한 상태는 mainContentStateHolder 가 보관했다가 되돌린다.
+    val autoLockPolicy = remember { AutoLockPolicy() }
+    val autoLockActive by rememberUpdatedState(isAutoLockEnabled && isBiometricLockEnabled)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    val shouldLock = autoLockPolicy.onStop(
+                        autoLockEnabled = autoLockActive,
+                        isChangingConfigurations = activity?.isChangingConfigurations == true,
+                        nowMs = SystemClock.elapsedRealtime()
+                    )
+                    if (shouldLock) isAppLocked = true
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (autoLockPolicy.onStart(autoLockActive, SystemClock.elapsedRealtime())) isAppLocked = true
+                }
+                Lifecycle.Event.ON_RESUME -> autoLockPolicy.onResume()
+                else -> Unit
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(isGalleryHidden) {
-        if (isGalleryHidden) {
-            GalleryHideHelper.ensureNoMediaForRecordsDir(context)
-        }
-    }
+    val mainContentStateHolder = rememberSaveableStateHolder()
 
     LaunchedEffect(Unit) {
         runCatching {
@@ -307,14 +367,29 @@ fun MarkSceneApp(
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         uri?.let { scope.launch {
             val result = backupManager.exportBackup(it)
-            backupStatusMessage = if (result.isSuccess) "백업이 성공적으로 완료되었습니다." else "백업 실패: ${result.exceptionOrNull()?.message}"
+            backupStatusMessage = result.fold(
+                onSuccess = { summary ->
+                    val now = System.currentTimeMillis()
+                    userPrefs.setLastBackupAt(now)
+                    lastBackupAt = now
+                    context.getString(R.string.backup_done, summary.recordCount) +
+                        if (summary.missingImages > 0) " " + context.getString(R.string.backup_missing_images, summary.missingImages) else ""
+                },
+                onFailure = { e -> context.getString(R.string.backup_failed, e.message ?: e.javaClass.simpleName) }
+            )
         }}
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { scope.launch {
             val result = backupManager.importBackup(it)
-            backupStatusMessage = if (result.isSuccess) "${result.getOrNull()}개의 기록을 복구했습니다." else "복구 실패: ${result.exceptionOrNull()?.message}"
+            backupStatusMessage = result.fold(
+                onSuccess = { summary ->
+                    context.getString(R.string.restore_success, summary.restoredCount) +
+                        if (summary.skippedWithoutImage > 0) " " + context.getString(R.string.restore_skipped_without_image, summary.skippedWithoutImage) else ""
+                },
+                onFailure = { e -> context.getString(R.string.restore_failed, e.message ?: e.javaClass.simpleName) }
+            )
         }}
     }
 
@@ -343,11 +418,13 @@ fun MarkSceneApp(
     val allRecordsFlow = remember(repository) {
         repository.observeRecords().catch { emit(emptyList()) }
     }
-    val visibleRecordsFlow = remember(repository, searchQuery) {
-        repository.search(searchQuery).catch { emit(emptyList()) }
-    }
     val allRecords by allRecordsFlow.collectAsState(initial = emptyList())
-    val visibleRecords by visibleRecordsFlow.collectAsState(initial = emptyList())
+    val memoryTypesByRecord by remember(repository) {
+        repository.observeMemoryTypesByRecord().catch { emit(emptyMap()) }
+    }.collectAsState(initial = emptyMap())
+    val recallFlaggedIds by remember(repository) {
+        repository.observeRecallRecordIds().catch { emit(emptyList()) }
+    }.collectAsState(initial = emptyList())
 
     // In-App Review check (after app stabilizes)
     LaunchedEffect(allRecords.size) {
@@ -356,6 +433,13 @@ fun MarkSceneApp(
                 ReviewHelper.requestReview(activity, allRecords.size)
             }
         }
+    }
+
+    // 기록을 지울 때는 DB 행과 함께 사진·오디오 파일도 지운다(파일만 남아 용량을 차지하지 않도록).
+    suspend fun deleteRecordsWithFiles(recordIds: List<String>) {
+        val targets = allRecords.filter { it.id in recordIds }
+        repository.deleteRecords(recordIds)
+        withContext(Dispatchers.IO) { recordFileStore.deleteFilesOf(targets) }
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -422,7 +506,7 @@ fun MarkSceneApp(
                 LaunchedEffect(it) { kotlinx.coroutines.delay(3000); backupStatusMessage = null }
             }
         }
-    } else {
+    } else mainContentStateHolder.SaveableStateProvider(MAIN_CONTENT_STATE_KEY) {
         BackHandler {
             navigateBackByDepth()
         }
@@ -485,8 +569,14 @@ fun MarkSceneApp(
             LaunchedEffect(pendingShare) {
                 val share = pendingShare ?: return@LaunchedEffect
                 pendingShare = null
-                onSharedContentHandled()
+                onLaunchRequestHandled()
                 navController.navigate(sharedRecordRoute(share))
+            }
+            LaunchedEffect(pendingQuickCapture) {
+                if (!pendingQuickCapture) return@LaunchedEffect
+                pendingQuickCapture = false
+                onLaunchRequestHandled()
+                navController.navigate("$CREATE_RECORD_ROUTE/$SOURCE_CAPTURE")
             }
 
             NavHost(
@@ -517,16 +607,51 @@ fun MarkSceneApp(
                     val initialUri = backStackEntry.arguments?.getString(DETAIL_ID_ARG)?.let { Uri.parse(it) }
                     val initialTitle = backStackEntry.arguments?.getString(CREATE_RECORD_TITLE_ARG)
                     val initialMemo = backStackEntry.arguments?.getString(CREATE_RECORD_MEMO_ARG)
-                    CreateRecordScreen(source = source, initialImageUri = initialUri, initialTitle = initialTitle, initialMemo = initialMemo, localImageTagger = localTagger, textRecognizer = textRecognizer, onSave = { record -> scope.launch { repository.saveRecord(record); navigateToTopLevel(SEARCH_ROUTE) } }, onLearnTagCorrection = { original, corrected -> scope.launch { val dao = database.tagCorrectionDao(); val existing = dao.getCorrection(original); if (existing != null) { dao.upsert(existing.copy(correctedName = corrected, usageCount = existing.usageCount + 1, updatedAt = System.currentTimeMillis())) } else { dao.upsert(TagCorrectionEntity(original, corrected)) } } }, onSaveMemoryTypes = { recordId, memoryTypes, isWorthRecalling -> scope.launch { val now = System.currentTimeMillis(); val primaryType = memoryTypes.firstOrNull(); repository.saveMemoryContext(MemoryContext(id = UUID.randomUUID().toString(), recordId = recordId, primaryMemoryType = primaryType, mood = null, energy = null, contextType = null, isWorthRecalling = isWorthRecalling, recallReason = if (isWorthRecalling) "사용자 지정" else null, createdAt = now, updatedAt = now)); repository.saveMemoryTypes(recordId, memoryTypes, MemorySource.User, true) } }, onBack = { navigateBackByDepth() })
+                    CreateRecordScreen(
+                        source = source,
+                        initialImageUri = initialUri,
+                        initialTitle = initialTitle,
+                        initialMemo = initialMemo,
+                        localImageTagger = localTagger,
+                        textRecognizer = textRecognizer,
+                        onLaunchExternalPicker = { autoLockPolicy.onPickerLaunched() },
+                        onSave = { record, memoryTypes, isWorthRecalling ->
+                            // 기록 → 기억 맥락 → 기억 유형 순서로 한 트랜잭션에 저장한다.
+                            // (예전에는 기억 유형이 부모 기록보다 먼저 들어가 외래 키 위반으로 앱이 죽었다.)
+                            // 사진 파일은 이미 만들어졌으므로, 화면을 떠나도 DB 저장은 끝까지 마친다.
+                            val saved = withContext(NonCancellable) {
+                                runCatching {
+                                    database.withTransaction {
+                                        repository.saveRecordWithMemory(record, memoryTypes, isWorthRecalling)
+                                    }
+                                }.isSuccess
+                            }
+                            if (saved && currentCoroutineContext().isActive) navigateToTopLevel(SEARCH_ROUTE)
+                            saved
+                        },
+                        onLearnTagCorrection = { original, corrected ->
+                            scope.launch {
+                                val dao = database.tagCorrectionDao()
+                                val existing = dao.getCorrection(original)
+                                if (existing != null) {
+                                    dao.upsert(existing.copy(correctedName = corrected, usageCount = existing.usageCount + 1, updatedAt = System.currentTimeMillis()))
+                                } else {
+                                    dao.upsert(TagCorrectionEntity(original, corrected))
+                                }
+                            }
+                        },
+                        onBack = { navigateBackByDepth() }
+                    )
                 }
                 composable(SEARCH_ROUTE) {
-                    val allTags = remember(visibleRecords) {
-                        visibleRecords.flatMap { it.tags }.map { it.name }.distinct()
+                    val allTags = remember(allRecords) {
+                        allRecords.flatMap { it.tags }.map { it.name }.distinct()
                     }
-                    val recentSearches = remember { userPrefs.getRecentSearches() }
+                    var recentSearches by remember { mutableStateOf(userPrefs.getRecentSearches()) }
                     val savedLayout = remember { userPrefs.getPreferredLayout() }
                     RecordListScreen(
-                        records = visibleRecords,
+                        records = allRecords,
+                        memoryTypesByRecord = memoryTypesByRecord,
                         recentSearches = recentSearches,
                         allTags = allTags,
                         currentLayout = when (savedLayout) {
@@ -534,24 +659,30 @@ fun MarkSceneApp(
                             "LIST" -> com.markscene.app.ui.screen.LayoutType.LIST
                             else -> com.markscene.app.ui.screen.LayoutType.GRID_2
                         },
-                        onSearch = { query ->
-                            searchQuery = query
-                            if (query.isNotBlank()) {
-                                userPrefs.addRecentSearch(query)
-                            }
+                        onSearchSubmitted = { query ->
+                            // 글자를 칠 때마다가 아니라, 검색을 확정했을 때만 최근 검색에 남긴다.
+                            userPrefs.addRecentSearch(query)
+                            recentSearches = userPrefs.getRecentSearches()
                         },
-                        onDeleteRecords = { ids -> scope.launch { repository.deleteRecords(ids) } },
+                        onDeleteRecords = { ids -> scope.launch { deleteRecordsWithFiles(ids) } },
                         onMoveToSpace = { ids, space -> scope.launch { repository.updateRecordsSpace(ids, space) } },
                         onOpenDetail = { recordId -> navController.navigate("$DETAIL_ROUTE/$recordId") },
+                        onCapturePhoto = { navController.navigate("$CREATE_RECORD_ROUTE/$SOURCE_CAPTURE") },
+                        onImportPhoto = { navController.navigate("$CREATE_RECORD_ROUTE/$SOURCE_IMPORT") },
                         onBack = { navigateBackByDepth() },
-                        onClearRecentSearches = { userPrefs.clearRecentSearches() },
+                        onClearRecentSearches = {
+                            userPrefs.clearRecentSearches()
+                            recentSearches = emptyList()
+                        },
                         onLayoutChange = { layout ->
                             userPrefs.setPreferredLayout(layout.name)
                         }
                     )
                 }
                 composable(RECALL_ROUTE) {
-                    val recallRecords = remember(allRecords) { computeRecallRecords(allRecords) }
+                    val recallRecords = remember(allRecords, recallFlaggedIds, memoryTypesByRecord) {
+                        RecallSelector.select(allRecords, recallFlaggedIds.toSet(), memoryTypesByRecord)
+                    }
                     RecallScreen(
                         recallRecords = recallRecords,
                         onOpenDetail = { recordId -> navController.navigate("$DETAIL_ROUTE/$recordId") }
@@ -637,6 +768,7 @@ fun MarkSceneApp(
                                 }
                             },
                             onSendQuestion = { question ->
+                                // 답이 올 때까지 화면이 기다리며 진행 표시를 띄운다. 화면을 떠나도 답은 끝까지 저장한다.
                                 scope.launch {
                                     if (localVisionModelManager.getModelPath() != null) {
                                         repository.saveChatMessage(ChatMessage(UUID.randomUUID().toString(), record.id, "user", question, System.currentTimeMillis()))
@@ -646,9 +778,9 @@ fun MarkSceneApp(
                                     } else {
                                         backupStatusMessage = "질문을 하려면 먼저 설정에서 로컬 AI 모델을 다운로드해주세요."
                                     }
-                                }
+                                }.join()
                             },
-                            onDeleteRecord = { id -> scope.launch { repository.deleteRecord(id); navigateBackByDepth() } },
+                            onDeleteRecord = { id -> scope.launch { deleteRecordsWithFiles(listOf(id)); navigateBackByDepth() } },
                             onOpenOtherRecord = { targetId -> navController.navigate("$DETAIL_ROUTE/$targetId") },
                             onBack = { navigateBackByDepth() }
                         )
@@ -711,8 +843,6 @@ fun MarkSceneApp(
                         isTrueBlackEnabled = isTrueBlackEnabled,
                         isDynamicColorsEnabled = isDynamicColorsEnabled,
                         isScreenshotBlockEnabled = isScreenshotBlockEnabled,
-                        isExifStrippingEnabled = isExifStrippingEnabled,
-                        isGalleryHidden = isGalleryHidden,
                         isAutoLockEnabled = isAutoLockEnabled,
                         tagCorrections = corrections,
                         weeklyRecap = "최근 7일: ${weeklyCount}개 기록, ${weeklyTagCount}개 고유 태그" +
@@ -747,14 +877,6 @@ fun MarkSceneApp(
                                 else R.string.settings_screenshot_block_off
                             )
                         },
-                        onToggleExifStripping = { enabled ->
-                            userPrefs.setExifStrippingEnabled(enabled)
-                            isExifStrippingEnabled = enabled
-                        },
-                        onToggleGalleryHide = { enabled ->
-                            userPrefs.setGalleryHidden(enabled)
-                            isGalleryHidden = enabled
-                        },
                         onToggleAutoLock = { enabled ->
                             if (enabled && !isBiometricLockEnabled) {
                                 backupStatusMessage = "자동 잠금을 사용하려면 먼저 생체 인식 잠금을 활성화하세요."
@@ -771,36 +893,18 @@ fun MarkSceneApp(
                                 if (requiresLicense && token.isNullOrBlank()) {
                                     backupStatusMessage = context.getString(R.string.settings_local_vlm_hf_missing)
                                 } else {
-                                    scope.launch {
-                                        isLocalVlmModelDownloading = true
-                                        localVlmDownloadedBytes = 0L
-                                        localVlmTotalBytes = 0L
-                                        backupStatusMessage = context.getString(R.string.settings_local_vlm_downloading)
-                                        val result = localVisionModelManager.downloadModel(
+                                    val started = vlmDownloader.start { onProgress ->
+                                        localVisionModelManager.downloadModel(
                                             modelUrl = BuildConfig.LOCAL_VLM_MODEL_URL,
                                             displayName = BuildConfig.LOCAL_VLM_MODEL_NAME,
                                             fileName = BuildConfig.LOCAL_VLM_MODEL_FILENAME,
                                             expectedSizeMb = BuildConfig.LOCAL_VLM_MODEL_SIZE_MB,
                                             authToken = token,
-                                            onProgress = { read, total ->
-                                                localVlmDownloadedBytes = read
-                                                localVlmTotalBytes = total
-                                            }
+                                            onProgress = onProgress
                                         )
-                                        isLocalVlmModelDownloading = false
-                                        if (result.isSuccess) {
-                                            localVlmModelName = result.getOrNull()
-                                            hasLocalVlmModel = localVisionModelManager.getModelPath() != null
-                                            backupStatusMessage = context.getString(
-                                                R.string.settings_local_vlm_downloaded,
-                                                localVlmModelName ?: "local model"
-                                            )
-                                        } else {
-                                            backupStatusMessage = context.getString(
-                                                R.string.settings_local_vlm_failed,
-                                                result.exceptionOrNull()?.message ?: "unknown"
-                                            )
-                                        }
+                                    }
+                                    if (started) {
+                                        backupStatusMessage = context.getString(R.string.settings_local_vlm_downloading)
                                     }
                                 }
                             }
@@ -847,10 +951,22 @@ fun MarkSceneApp(
                                 backupStatusMessage = "브라우저를 열 수 없습니다: ${e.message}"
                             }
                         },
-                        onExportBackup = { exportLauncher.launch("MarkScene_Backup_${System.currentTimeMillis()}.zip") },
-                        onImportBackup = { importLauncher.launch(arrayOf("application/zip")) },
-                        onExportCsv = { csvExportLauncher.launch("MarkScene_Data_${System.currentTimeMillis()}.csv") },
-                        onExportMarkdown = { mdExportLauncher.launch("MarkScene_Records_${System.currentTimeMillis()}.md") },
+                        onExportBackup = {
+                            autoLockPolicy.onPickerLaunched()
+                            exportLauncher.launch("MarkScene_Backup_${System.currentTimeMillis()}.zip")
+                        },
+                        onImportBackup = {
+                            autoLockPolicy.onPickerLaunched()
+                            importLauncher.launch(arrayOf("application/zip"))
+                        },
+                        onExportCsv = {
+                            autoLockPolicy.onPickerLaunched()
+                            csvExportLauncher.launch("MarkScene_Data_${System.currentTimeMillis()}.csv")
+                        },
+                        onExportMarkdown = {
+                            autoLockPolicy.onPickerLaunched()
+                            mdExportLauncher.launch("MarkScene_Records_${System.currentTimeMillis()}.md")
+                        },
                         onDeleteTagCorrection = { original -> scope.launch { database.tagCorrectionDao().delete(original) } },
                         externalMessage = backupStatusMessage,
                         onMessageShown = { backupStatusMessage = null },
@@ -858,9 +974,13 @@ fun MarkSceneApp(
                         onOpenPrivacyDashboard = { navController.navigate(PRIVACY_DASHBOARD_ROUTE) },
                         onOpenTutorial = {
                             val tutorialUri = Uri.parse("https://github.com/jeiel85/markscene-android#-%EC%A3%BC%EC%9A%94-%EA%B8%B0%EB%8A%A5")
-                            val intent = Intent(Intent.ACTION_VIEW, tutorialUri)
-                            context.startActivity(intent)
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, tutorialUri))
+                            }.onFailure { e ->
+                                backupStatusMessage = "브라우저를 열 수 없습니다: ${e.message}"
+                            }
                         },
+                        onRestartOnboarding = { showOnboarding = true },
                         onBack = { navigateBackByDepth() }
                     )
                 }
@@ -876,7 +996,12 @@ fun MarkSceneApp(
                         tagCount = tagCount,
                         hasLocalVlmModel = hasLocalVlmModel,
                         isBiometricEnabled = isBiometricLockEnabled,
-                        lastBackupDate = null,
+                        lastBackupDate = lastBackupAt?.let { backupAt ->
+                            remember(backupAt) {
+                                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                                    .format(java.util.Date(backupAt))
+                            }
+                        },
                         onBack = { navigateBackByDepth() }
                     )
                 }

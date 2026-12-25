@@ -109,11 +109,7 @@ data class RecallSection(
     val records: List<PhotoRecord>
 )
 
-private val RECALL_KEYWORDS = listOf("나중에", "확인", "만들기", "사야 함", "정리", "TODO")
-
 private fun buildRecallSections(records: List<PhotoRecord>): List<RecallSection> {
-    // TODO: In the future, combine with memoryContext data for proper sectioning
-    // For now, show all recall records in a single list
     return listOf(
         RecallSection(
             key = "all",

@@ -32,6 +32,10 @@ interface MemoryContextDao {
     @Query("DELETE FROM record_memory_types WHERE recordId = :recordId")
     suspend fun deleteMemoryTypesByRecordId(recordId: String)
 
+    /** 모든 기록의 기억 유형. 검색·다시 보기 화면에서 기록별로 묶어 쓴다. */
+    @Query("SELECT * FROM record_memory_types")
+    fun observeAllMemoryTypes(): Flow<List<RecordMemoryTypeCrossRef>>
+
     @Query("SELECT DISTINCT r.recordId FROM record_memory_types r WHERE r.memoryType IN (:memoryTypes)")
     fun observeRecordIdsByMemoryTypes(memoryTypes: List<String>): Flow<List<String>>
 
