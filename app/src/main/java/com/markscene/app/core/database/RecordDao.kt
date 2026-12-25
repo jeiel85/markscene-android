@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -28,7 +29,13 @@ interface RecordDao {
     )
     fun searchRecords(query: String): Flow<List<PhotoRecordWithTags>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /**
+     * 기록을 넣거나, 같은 id 가 있으면 그 행을 갱신합니다.
+     *
+     * `REPLACE` 로 넣으면 기존 행을 지우고 다시 넣기 때문에 `ON DELETE CASCADE` 로 묶인
+     * memory_contexts(다시 볼 기록 표시)가 함께 지워집니다. 그래서 upsert 를 씁니다.
+     */
+    @Upsert
     suspend fun insertRecord(record: PhotoRecordEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

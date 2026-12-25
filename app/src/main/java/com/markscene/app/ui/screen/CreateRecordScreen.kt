@@ -118,9 +118,12 @@ fun CreateRecordScreen(
     initialMemo: String? = null,
     localImageTagger: LocalImageTagger,
     textRecognizer: TextRecognizer,
-    onSave: (PhotoRecord) -> Unit,
+    /**
+     * 기록과 기억 유형을 한 번에 저장한다. 저장에 성공하면 true 를 돌려주고 화면을 떠난다.
+     * 실패하면 false 를 돌려주며, 이 화면이 실패 안내를 띄우고 다시 저장할 수 있게 한다.
+     */
+    onSave: suspend (record: PhotoRecord, memoryTypes: List<String>, isWorthRecalling: Boolean) -> Boolean,
     onLearnTagCorrection: (original: String, corrected: String) -> Unit = { _, _ -> },
-    onSaveMemoryTypes: (recordId: String, memoryTypes: List<String>, isWorthRecalling: Boolean) -> Unit = { _, _, _ -> },
     onBack: () -> Unit
 ) {
     SecureScreenEffect()
@@ -258,10 +261,7 @@ fun CreateRecordScreen(
                                             createdAt = now
                                         )
                                     }
-                                    if (selectedMemoryTypes.isNotEmpty() || isWorthRecalling) {
-                                                        onSaveMemoryTypes(recordId, selectedMemoryTypes.map { it.name }, isWorthRecalling)
-                                                    }
-                                                    onSave(
+                                    val saved = onSave(
                                         PhotoRecord(
                                             id = recordId,
                                             imageUri = Uri.fromFile(optimizedFile).toString(),
@@ -274,8 +274,16 @@ fun CreateRecordScreen(
                                             analysisStatus = AnalysisStatus.LocalComplete,
                                             ocrText = ocrText,
                                             tags = tags
-                                        )
+                                        ),
+                                        selectedMemoryTypes.map { it.name },
+                                        isWorthRecalling
                                     )
+                                    if (!saved) {
+                                        // DB 에 들어가지 못한 사진 파일을 남겨 두지 않는다.
+                                        optimizedFile.delete()
+                                        statusText = context.getString(R.string.create_save_failed)
+                                        isSaving = false
+                                    }
                                 } else {
                                     statusText = context.getString(R.string.create_save_failed)
                                     isSaving = false

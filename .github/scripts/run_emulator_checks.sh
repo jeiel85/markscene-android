@@ -40,6 +40,12 @@ retry_adb_install() {
 wait_for_emulator
 retry_adb_install app/build/outputs/apk/debug/app-debug.apk
 retry_adb_install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w com.markscene.app.test/androidx.test.runner.AndroidJUnitRunner
+# `am instrument` 는 테스트가 실패해도 0 으로 끝나므로, 출력에서 통과 여부를 직접 확인한다.
+instrument_output="$(adb shell am instrument -w com.markscene.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r')"
+echo "$instrument_output"
+if ! grep -q '^OK (' <<<"$instrument_output"; then
+  echo "Instrumentation tests did not pass"
+  exit 1
+fi
 adb shell am start -W -n com.markscene.app/.MainActivity
 adb shell pidof com.markscene.app

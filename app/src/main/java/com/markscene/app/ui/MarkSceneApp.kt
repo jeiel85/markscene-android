@@ -50,6 +50,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.markscene.app.BuildConfig
@@ -91,10 +92,14 @@ import com.markscene.app.ui.util.SecureScreenEffect
 import com.markscene.app.ui.util.StorageCleaner
 import com.markscene.app.ui.util.GalleryHideHelper
 import com.markscene.app.ui.util.ReviewHelper
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 private const val TODAY_ROUTE = "today"
@@ -517,7 +522,40 @@ fun MarkSceneApp(
                     val initialUri = backStackEntry.arguments?.getString(DETAIL_ID_ARG)?.let { Uri.parse(it) }
                     val initialTitle = backStackEntry.arguments?.getString(CREATE_RECORD_TITLE_ARG)
                     val initialMemo = backStackEntry.arguments?.getString(CREATE_RECORD_MEMO_ARG)
-                    CreateRecordScreen(source = source, initialImageUri = initialUri, initialTitle = initialTitle, initialMemo = initialMemo, localImageTagger = localTagger, textRecognizer = textRecognizer, onSave = { record -> scope.launch { repository.saveRecord(record); navigateToTopLevel(SEARCH_ROUTE) } }, onLearnTagCorrection = { original, corrected -> scope.launch { val dao = database.tagCorrectionDao(); val existing = dao.getCorrection(original); if (existing != null) { dao.upsert(existing.copy(correctedName = corrected, usageCount = existing.usageCount + 1, updatedAt = System.currentTimeMillis())) } else { dao.upsert(TagCorrectionEntity(original, corrected)) } } }, onSaveMemoryTypes = { recordId, memoryTypes, isWorthRecalling -> scope.launch { val now = System.currentTimeMillis(); val primaryType = memoryTypes.firstOrNull(); repository.saveMemoryContext(MemoryContext(id = UUID.randomUUID().toString(), recordId = recordId, primaryMemoryType = primaryType, mood = null, energy = null, contextType = null, isWorthRecalling = isWorthRecalling, recallReason = if (isWorthRecalling) "사용자 지정" else null, createdAt = now, updatedAt = now)); repository.saveMemoryTypes(recordId, memoryTypes, MemorySource.User, true) } }, onBack = { navigateBackByDepth() })
+                    CreateRecordScreen(
+                        source = source,
+                        initialImageUri = initialUri,
+                        initialTitle = initialTitle,
+                        initialMemo = initialMemo,
+                        localImageTagger = localTagger,
+                        textRecognizer = textRecognizer,
+                        onSave = { record, memoryTypes, isWorthRecalling ->
+                            // 기록 → 기억 맥락 → 기억 유형 순서로 한 트랜잭션에 저장한다.
+                            // (예전에는 기억 유형이 부모 기록보다 먼저 들어가 외래 키 위반으로 앱이 죽었다.)
+                            // 사진 파일은 이미 만들어졌으므로, 화면을 떠나도 DB 저장은 끝까지 마친다.
+                            val saved = withContext(NonCancellable) {
+                                runCatching {
+                                    database.withTransaction {
+                                        repository.saveRecordWithMemory(record, memoryTypes, isWorthRecalling)
+                                    }
+                                }.isSuccess
+                            }
+                            if (saved && currentCoroutineContext().isActive) navigateToTopLevel(SEARCH_ROUTE)
+                            saved
+                        },
+                        onLearnTagCorrection = { original, corrected ->
+                            scope.launch {
+                                val dao = database.tagCorrectionDao()
+                                val existing = dao.getCorrection(original)
+                                if (existing != null) {
+                                    dao.upsert(existing.copy(correctedName = corrected, usageCount = existing.usageCount + 1, updatedAt = System.currentTimeMillis()))
+                                } else {
+                                    dao.upsert(TagCorrectionEntity(original, corrected))
+                                }
+                            }
+                        },
+                        onBack = { navigateBackByDepth() }
+                    )
                 }
                 composable(SEARCH_ROUTE) {
                     val allTags = remember(visibleRecords) {
