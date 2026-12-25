@@ -54,11 +54,11 @@ import com.markscene.app.core.model.MemoryType
 import com.markscene.app.core.model.PhotoRecord
 import com.markscene.app.core.model.PhotoTag
 import com.markscene.app.core.model.TagSource
-import com.markscene.app.ui.util.GalleryHideHelper
 import com.markscene.app.ui.util.ImageCropper
 import com.markscene.app.ui.util.ImageOptimizer
 import com.markscene.app.ui.util.SecureScreenEffect
 import com.markscene.app.ui.component.MemoryTypeChipSection
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
@@ -250,7 +250,6 @@ fun CreateRecordScreen(
                                 )
                                 
                                 if (optimizedFile != null) {
-                                    GalleryHideHelper.ensureNoMediaForRecordsDir(context)
                                     val tags = editableTags.map { tagName ->
                                         PhotoTag(
                                             id = UUID.randomUUID().toString(),
@@ -639,11 +638,23 @@ private fun CameraCapturePreview(
     }
 
     LaunchedEffect(lifecycleOwner) {
-        val providerFuture = ProcessCameraProvider.getInstance(context)
-        val cameraProvider = providerFuture.await(cameraExecutor)
-        val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-        cameraProvider.unbindAll()
-        cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture)
+        // 후면 카메라가 없거나 다른 앱이 카메라를 쓰는 중이면 바인딩이 예외를 던진다.
+        try {
+            val providerFuture = ProcessCameraProvider.getInstance(context)
+            val cameraProvider = providerFuture.await(cameraExecutor)
+            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+            val selector = if (cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) {
+                CameraSelector.DEFAULT_BACK_CAMERA
+            } else {
+                CameraSelector.DEFAULT_FRONT_CAMERA
+            }
+            cameraProvider.unbindAll()
+            cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onError(context.getString(R.string.create_camera_unavailable))
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -696,7 +707,7 @@ private const val SOURCE_IMPORT = "import"
 private suspend fun ListenableFuture<ProcessCameraProvider>.await(
     executor: java.util.concurrent.Executor
 ): ProcessCameraProvider = suspendCoroutine { continuation ->
-    addListener({ continuation.resume(get()) }, executor)
+    addListener({ continuation.resumeWith(runCatching { get() }) }, executor)
 }
 
 private fun Modifier.size(size: androidx.compose.ui.unit.Dp): Modifier = this.width(size).height(size)

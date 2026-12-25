@@ -99,7 +99,6 @@ import com.markscene.app.ui.security.AutoLockPolicy
 import com.markscene.app.ui.security.BiometricAuthenticator
 import com.markscene.app.ui.util.SecureScreenEffect
 import com.markscene.app.ui.util.StorageCleaner
-import com.markscene.app.ui.util.GalleryHideHelper
 import com.markscene.app.ui.util.ReviewHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -263,8 +262,6 @@ fun MarkSceneApp(
     var isTrueBlackEnabled by remember { mutableStateOf(userPrefs.useTrueBlackDarkMode()) }
     var isDynamicColorsEnabled by remember { mutableStateOf(userPrefs.useDynamicColors()) }
     var isScreenshotBlockEnabled by remember { mutableStateOf(userPrefs.isScreenshotBlockEnabled()) }
-    var isExifStrippingEnabled by remember { mutableStateOf(userPrefs.isExifStrippingEnabled()) }
-    var isGalleryHidden by remember { mutableStateOf(userPrefs.isGalleryHidden()) }
     var isAutoLockEnabled by remember { mutableStateOf(userPrefs.isAutoLockEnabled()) }
     var isAppLocked by remember { mutableStateOf(isBiometricLockEnabled) }
     var backupStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -307,11 +304,6 @@ fun MarkSceneApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val mainContentStateHolder = rememberSaveableStateHolder()
-    LaunchedEffect(isGalleryHidden) {
-        if (isGalleryHidden) {
-            GalleryHideHelper.ensureNoMediaForRecordsDir(context)
-        }
-    }
 
     LaunchedEffect(Unit) {
         runCatching {
@@ -711,6 +703,7 @@ fun MarkSceneApp(
                                 }
                             },
                             onSendQuestion = { question ->
+                                // 답이 올 때까지 화면이 기다리며 진행 표시를 띄운다. 화면을 떠나도 답은 끝까지 저장한다.
                                 scope.launch {
                                     if (localVisionModelManager.getModelPath() != null) {
                                         repository.saveChatMessage(ChatMessage(UUID.randomUUID().toString(), record.id, "user", question, System.currentTimeMillis()))
@@ -720,7 +713,7 @@ fun MarkSceneApp(
                                     } else {
                                         backupStatusMessage = "질문을 하려면 먼저 설정에서 로컬 AI 모델을 다운로드해주세요."
                                     }
-                                }
+                                }.join()
                             },
                             onDeleteRecord = { id -> scope.launch { deleteRecordsWithFiles(listOf(id)); navigateBackByDepth() } },
                             onOpenOtherRecord = { targetId -> navController.navigate("$DETAIL_ROUTE/$targetId") },
@@ -785,8 +778,6 @@ fun MarkSceneApp(
                         isTrueBlackEnabled = isTrueBlackEnabled,
                         isDynamicColorsEnabled = isDynamicColorsEnabled,
                         isScreenshotBlockEnabled = isScreenshotBlockEnabled,
-                        isExifStrippingEnabled = isExifStrippingEnabled,
-                        isGalleryHidden = isGalleryHidden,
                         isAutoLockEnabled = isAutoLockEnabled,
                         tagCorrections = corrections,
                         weeklyRecap = "최근 7일: ${weeklyCount}개 기록, ${weeklyTagCount}개 고유 태그" +
@@ -820,14 +811,6 @@ fun MarkSceneApp(
                                 if (enabled) R.string.settings_screenshot_block_on
                                 else R.string.settings_screenshot_block_off
                             )
-                        },
-                        onToggleExifStripping = { enabled ->
-                            userPrefs.setExifStrippingEnabled(enabled)
-                            isExifStrippingEnabled = enabled
-                        },
-                        onToggleGalleryHide = { enabled ->
-                            userPrefs.setGalleryHidden(enabled)
-                            isGalleryHidden = enabled
                         },
                         onToggleAutoLock = { enabled ->
                             if (enabled && !isBiometricLockEnabled) {
@@ -944,9 +927,13 @@ fun MarkSceneApp(
                         onOpenPrivacyDashboard = { navController.navigate(PRIVACY_DASHBOARD_ROUTE) },
                         onOpenTutorial = {
                             val tutorialUri = Uri.parse("https://github.com/jeiel85/markscene-android#-%EC%A3%BC%EC%9A%94-%EA%B8%B0%EB%8A%A5")
-                            val intent = Intent(Intent.ACTION_VIEW, tutorialUri)
-                            context.startActivity(intent)
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, tutorialUri))
+                            }.onFailure { e ->
+                                backupStatusMessage = "브라우저를 열 수 없습니다: ${e.message}"
+                            }
                         },
+                        onRestartOnboarding = { showOnboarding = true },
                         onBack = { navigateBackByDepth() }
                     )
                 }

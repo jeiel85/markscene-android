@@ -43,7 +43,6 @@ import com.markscene.app.core.model.ChatMessage
 import com.markscene.app.core.model.MemoryContext
 import com.markscene.app.core.model.MemoryType
 import com.markscene.app.core.model.PhotoRecord
-import com.markscene.app.ui.util.GalleryHideHelper
 import com.markscene.app.ui.util.SecureScreenEffect
 import com.markscene.app.ui.util.SocialShareHelper
 import kotlinx.coroutines.launch
@@ -61,7 +60,8 @@ fun RecordDetailScreen(
     advancedAnalysisConsent: String? = null,
     onRunAdvancedAnalysis: suspend (PhotoRecord) -> MockAdvancedAnalysisResult,
     onApplyAdvancedAnalysis: (MockAdvancedAnalysisResult) -> Unit,
-    onSendQuestion: (String) -> Unit,
+    /** 질문을 보내고 답이 저장될 때까지 기다린다. 기다리는 동안 화면은 진행 표시를 띄운다. */
+    onSendQuestion: suspend (String) -> Unit,
     onDeleteRecord: (String) -> Unit,
     onOpenOtherRecord: (String) -> Unit,
     memoryContext: MemoryContext? = null,
@@ -308,18 +308,6 @@ fun RecordDetailScreen(
                             }
                         }
 
-                        OutlinedButton(
-                            onClick = {
-                                val hidden = GalleryHideHelper.ensureNoMediaForImageUri(record.imageUri)
-                                statusMessage = if (hidden) "갤러리 숨김(.nomedia) 적용 완료" else "갤러리 숨김 적용 실패"
-                            },
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.VisibilityOff, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("갤러리 숨김 적용")
-                        }
-
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -405,11 +393,17 @@ fun RecordDetailScreen(
                             )
                             IconButton(
                                 onClick = {
-                                    if (questionInput.isNotBlank()) {
+                                    val question = questionInput.trim()
+                                    if (question.isNotEmpty()) {
                                         isSendingQuestion = true
-                                        onSendQuestion(questionInput)
                                         questionInput = ""
-                                        isSendingQuestion = false
+                                        scope.launch {
+                                            try {
+                                                onSendQuestion(question)
+                                            } finally {
+                                                isSendingQuestion = false
+                                            }
+                                        }
                                     }
                                 },
                                 modifier = Modifier

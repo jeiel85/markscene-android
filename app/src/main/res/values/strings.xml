@@ -177,10 +177,6 @@
     <string name="biometric_not_available">이 기기는 생체 인식을 지원하지 않습니다.</string>
     <string name="settings_auto_lock">백그라운드 전환 시 자동 잠금</string>
     <string name="settings_auto_lock_desc">앱이 백그라운드로 전환되면 재진입 시 생체 인증 요구</string>
-    <string name="settings_exif_stripping">내보내기 시 EXIF 메타데이터 제거</string>
-    <string name="settings_exif_stripping_desc">사진 내보내기 시 위치정보, 카메라 정보 등 민감한 메타데이터를 자동 삭제</string>
-    <string name="settings_gallery_hide">시스템 갤러리에서 MarkScene 사진 숨기기</string>
-    <string name="settings_gallery_hide_desc">기본 갤러리 앱에서 MarkScene 사진이 표시되지 않도록 .nomedia 파일 생성</string>
     
     <!-- Backup/Restore Results -->
     <string name="backup_success">백업이 성공적으로 완료되었습니다.</string>
@@ -241,6 +237,8 @@
     <string name="camera_rationale_message">사진 촬영을 위해 카메라 권한이 필요합니다. 사진은 기기 내부에만 저장되며, 사용자가 명시적으로 분석을 요청하기 전까지는 외부로 전송되지 않습니다.</string>
     <string name="camera_rationale_continue">권한 요청 계속</string>
     <string name="camera_rationale_cancel">나중에</string>
+    <string name="create_camera_unavailable">카메라를 시작하지 못했습니다. 다른 앱이 카메라를 쓰고 있는지 확인하거나 사진 가져오기를 이용해 주세요.</string>
+
     <!-- 사진 자르기 -->
     <string name="create_crop">정사각형으로 자르기</string>
     <string name="create_crop_done">사진을 정사각형으로 잘랐습니다.</string>
