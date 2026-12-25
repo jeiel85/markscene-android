@@ -72,7 +72,7 @@ class MarkSceneWidget : GlanceAppWidget() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
-                        provider = ImageProvider(R.drawable.ic_launcher_foreground),
+                        provider = ImageProvider(R.mipmap.ic_launcher),
                         contentDescription = null,
                         modifier = GlanceModifier.size(32.dp)
                     )
