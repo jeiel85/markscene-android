@@ -14,6 +14,9 @@ interface RecordDao {
     @Query("SELECT * FROM photo_records ORDER BY createdAt DESC")
     fun observeAllRecords(): Flow<List<PhotoRecordWithTags>>
 
+    @Query("SELECT COUNT(*) FROM photo_records")
+    fun observeRecordCount(): Flow<Int>
+
     @Transaction
     @Query(
         """

@@ -136,4 +136,18 @@ class RoomRecordRepositoryIntegrationTest {
         assertEquals(listOf("r2"), database.recordFtsDao().search("keyboard").map { it.recordId })
         assertEquals(listOf("Work"), repository.getMemoryTypes("r2"))
     }
+
+    @Test
+    fun observeRecordCount_followsSavesAndDeletes() = runBlocking {
+        // 홈 화면 위젯에 보여 주는 숫자
+        assertEquals(0, repository.observeRecordCount().first())
+
+        repository.saveRecord(record("r1"))
+        repository.saveRecord(record("r2"))
+        repository.saveRecord(record("r1", title = "같은 기록 다시 저장"))
+        assertEquals(2, repository.observeRecordCount().first())
+
+        repository.deleteRecord("r1")
+        assertEquals(1, repository.observeRecordCount().first())
+    }
 }

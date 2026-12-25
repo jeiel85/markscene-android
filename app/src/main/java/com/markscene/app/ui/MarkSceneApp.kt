@@ -100,10 +100,12 @@ import com.markscene.app.ui.security.BiometricAuthenticator
 import com.markscene.app.ui.util.SecureScreenEffect
 import com.markscene.app.ui.util.StorageCleaner
 import com.markscene.app.ui.util.ReviewHelper
+import com.markscene.app.widget.WidgetRecordCount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
@@ -212,7 +214,10 @@ private val MIGRATION_9_10 = object : Migration(9, 10) {
 @Composable
 fun MarkSceneApp(
     sharedContent: SharedContent.Record? = null,
-    onSharedContentHandled: () -> Unit = {}
+    /** 위젯의 '기록하기'로 열렸을 때 true. 잠금 해제 뒤 촬영 화면으로 바로 간다. */
+    openCaptureOnLaunch: Boolean = false,
+    /** 실행 인텐트의 요청(공유받은 내용, 위젯의 '기록하기')을 처리했음을 알린다. */
+    onLaunchRequestHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = remember(context) {
@@ -274,6 +279,15 @@ fun MarkSceneApp(
     var backupStatusMessage by remember { mutableStateOf<String?>(null) }
     // 다른 앱에서 공유받은 내용. 온보딩·잠금이 끝나 메인 화면이 그려진 뒤 한 번만 기록 생성 화면으로 넘긴다.
     var pendingShare by remember { mutableStateOf(sharedContent) }
+    var pendingQuickCapture by remember { mutableStateOf(openCaptureOnLaunch) }
+
+    // 홈 화면 위젯에 보여 줄 기록 개수를 알려 준다.
+    LaunchedEffect(repository) {
+        val appContext = context.applicationContext
+        repository.observeRecordCount().distinctUntilChanged().collect { count ->
+            WidgetRecordCount.publish(appContext, count)
+        }
+    }
 
     // Apply global FLAG_SECURE when user opts in.
     SecureScreenEffect(enabled = isScreenshotBlockEnabled)
@@ -532,8 +546,14 @@ fun MarkSceneApp(
             LaunchedEffect(pendingShare) {
                 val share = pendingShare ?: return@LaunchedEffect
                 pendingShare = null
-                onSharedContentHandled()
+                onLaunchRequestHandled()
                 navController.navigate(sharedRecordRoute(share))
+            }
+            LaunchedEffect(pendingQuickCapture) {
+                if (!pendingQuickCapture) return@LaunchedEffect
+                pendingQuickCapture = false
+                onLaunchRequestHandled()
+                navController.navigate("$CREATE_RECORD_ROUTE/$SOURCE_CAPTURE")
             }
 
             NavHost(

@@ -20,15 +20,18 @@ import com.markscene.app.ui.util.SharedContentParser
 import androidx.fragment.app.FragmentActivity
 
 class MainActivity : FragmentActivity() {
-    // 공유받은 내용을 한 번만 처리하기 위한 표시. 화면 회전 등으로 Activity 가 다시 만들어져도
-    // 같은 공유 인텐트로 기록 생성 화면을 다시 열지 않도록 저장 상태에 남긴다.
+    // 실행 인텐트의 요청(공유받은 내용, 위젯의 '기록하기')을 한 번만 처리하기 위한 표시.
+    // 화면 회전 등으로 Activity 가 다시 만들어져도 같은 인텐트로 기록 생성 화면을 다시 열지 않도록
+    // 저장 상태에 남긴다.
     private var sharedContentHandled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         sharedContentHandled = savedInstanceState?.getBoolean(KEY_SHARED_CONTENT_HANDLED) ?: false
-        val sharedContent = if (sharedContentHandled || isLaunchedFromHistory(intent)) null else readSharedContent(intent)
+        val launchRequestHandled = sharedContentHandled || isLaunchedFromHistory(intent)
+        val sharedContent = if (launchRequestHandled) null else readSharedContent(intent)
+        val openCapture = !launchRequestHandled && intent.action == ACTION_QUICK_CAPTURE
         when (sharedContent) {
             is SharedContent.Empty -> {
                 // 사진도 텍스트도 없으면 기록을 만들 수 없으므로 알리고 공유한 앱으로 돌아간다.
@@ -65,7 +68,8 @@ class MainActivity : FragmentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     MarkSceneApp(
                         sharedContent = sharedRecord,
-                        onSharedContentHandled = { sharedContentHandled = true }
+                        openCaptureOnLaunch = openCapture,
+                        onLaunchRequestHandled = { sharedContentHandled = true }
                     )
                 }
             }
@@ -94,7 +98,10 @@ class MainActivity : FragmentActivity() {
         )
     }
 
-    private companion object {
-        const val KEY_SHARED_CONTENT_HANDLED = "shared_content_handled"
+    companion object {
+        /** 홈 화면 위젯의 '기록하기' 버튼이 보내는 액션. 앱을 열고 바로 촬영 화면으로 간다. */
+        const val ACTION_QUICK_CAPTURE = "com.markscene.app.action.QUICK_CAPTURE"
+
+        private const val KEY_SHARED_CONTENT_HANDLED = "shared_content_handled"
     }
 }

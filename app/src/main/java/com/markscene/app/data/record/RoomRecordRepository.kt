@@ -36,6 +36,9 @@ class RoomRecordRepository(
     fun observeRecords(): Flow<List<PhotoRecord>> =
         recordDao.observeAllRecords().map { rows -> rows.map { it.toModel() } }
 
+    /** 저장된 기록 수. 홈 화면 위젯에 보여 준다. */
+    fun observeRecordCount(): Flow<Int> = recordDao.observeRecordCount()
+
     fun search(query: String): Flow<List<PhotoRecord>> =
         recordDao.searchRecords(query).map { rows -> rows.map { it.toModel() } }
 
