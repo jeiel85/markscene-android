@@ -79,6 +79,7 @@ fun RecordDetailScreen(
     var showConsentDialog by remember { mutableStateOf(false) }
     var isAnalyzing by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     var questionInput by remember { mutableStateOf("") }
     var isSendingQuestion by remember { mutableStateOf(false) }
@@ -145,7 +146,7 @@ fun RecordDetailScreen(
                         Icon(Icons.Default.Share, contentDescription = null, tint = Color.White)
                     }
                     IconButton(
-                        onClick = { onDeleteRecord(record.id) }, 
+                        onClick = { showDeleteConfirm = true },
                         modifier = Modifier
                             .padding(8.dp)
                             .background(Color.Black.copy(alpha = 0.3f), CircleShape)
@@ -513,6 +514,33 @@ fun RecordDetailScreen(
                 Spacer(modifier = Modifier.height(40.dp))
             }
         }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(stringResource(R.string.swipe_delete_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.swipe_delete_message,
+                        record.title ?: stringResource(R.string.list_untitled)
+                    ) + "\n" + stringResource(R.string.delete_irreversible_notice)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeleteRecord(record.id)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
     }
 
     if (showConsentDialog) {

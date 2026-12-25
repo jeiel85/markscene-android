@@ -78,6 +78,7 @@ import com.markscene.app.core.model.PhotoTag
 import com.markscene.app.core.model.TagSource
 import com.markscene.app.data.backup.BackupManager
 import com.markscene.app.data.backup.DataExporter
+import com.markscene.app.data.record.RecordFileStore
 import com.markscene.app.data.record.RoomRecordRepository
 import com.markscene.app.data.settings.SecureTokenStore
 import com.markscene.app.data.settings.SecurityStore
@@ -100,6 +101,7 @@ import com.markscene.app.ui.util.SecureScreenEffect
 import com.markscene.app.ui.util.StorageCleaner
 import com.markscene.app.ui.util.GalleryHideHelper
 import com.markscene.app.ui.util.ReviewHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.catch
@@ -256,6 +258,7 @@ fun MarkSceneApp(
     val localVlmProvider = remember { LocalVlmAdvancedVisionProvider(context.applicationContext, localVisionModelManager) }
     val repository = remember { RoomRecordRepository(database.recordDao(), database.advancedAnalysisDao(), database.chatMessageDao(), database.memoryContextDao(), database.recordFtsDao()) }
     val backupManager = remember { BackupManager(context.applicationContext, repository) }
+    val recordFileStore = remember { RecordFileStore(context.applicationContext.filesDir) }
     val authenticator = remember { activity?.let { BiometricAuthenticator(it) } }
 
     var searchQuery by remember { mutableStateOf("") }
@@ -390,6 +393,13 @@ fun MarkSceneApp(
                 ReviewHelper.requestReview(activity, allRecords.size)
             }
         }
+    }
+
+    // 기록을 지울 때는 DB 행과 함께 사진·오디오 파일도 지운다(파일만 남아 용량을 차지하지 않도록).
+    suspend fun deleteRecordsWithFiles(recordIds: List<String>) {
+        val targets = allRecords.filter { it.id in recordIds }
+        repository.deleteRecords(recordIds)
+        withContext(Dispatchers.IO) { recordFileStore.deleteFilesOf(targets) }
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -608,7 +618,7 @@ fun MarkSceneApp(
                                 userPrefs.addRecentSearch(query)
                             }
                         },
-                        onDeleteRecords = { ids -> scope.launch { repository.deleteRecords(ids) } },
+                        onDeleteRecords = { ids -> scope.launch { deleteRecordsWithFiles(ids) } },
                         onMoveToSpace = { ids, space -> scope.launch { repository.updateRecordsSpace(ids, space) } },
                         onOpenDetail = { recordId -> navController.navigate("$DETAIL_ROUTE/$recordId") },
                         onBack = { navigateBackByDepth() },
@@ -716,7 +726,7 @@ fun MarkSceneApp(
                                     }
                                 }
                             },
-                            onDeleteRecord = { id -> scope.launch { repository.deleteRecord(id); navigateBackByDepth() } },
+                            onDeleteRecord = { id -> scope.launch { deleteRecordsWithFiles(listOf(id)); navigateBackByDepth() } },
                             onOpenOtherRecord = { targetId -> navController.navigate("$DETAIL_ROUTE/$targetId") },
                             onBack = { navigateBackByDepth() }
                         )

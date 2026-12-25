@@ -66,6 +66,7 @@ fun RecordListScreen(
     val selectedIds = remember { mutableStateListOf<String>() }
     val isSelectMode = selectedIds.isNotEmpty()
     var showMoveSpaceDialog by remember { mutableStateOf(false) }
+    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
 
     BackHandler(enabled = isSelectMode) {
         selectedIds.clear()
@@ -132,7 +133,7 @@ fun RecordListScreen(
                                 Icon(Icons.Default.DriveFileMove, contentDescription = null)
                                 Text("이동", style = MaterialTheme.typography.labelSmall)
                             }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onDeleteRecords(selectedIds.toList()); selectedIds.clear() }) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { showBulkDeleteConfirm = true }) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                                 Text("삭제", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                             }
@@ -444,6 +445,32 @@ fun RecordListScreen(
         }
     }
 
+    if (showBulkDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showBulkDeleteConfirm = false },
+            title = { Text(stringResource(R.string.swipe_delete_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.bulk_delete_message, selectedIds.size) +
+                        "\n" + stringResource(R.string.delete_irreversible_notice)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showBulkDeleteConfirm = false
+                        onDeleteRecords(selectedIds.toList())
+                        selectedIds.clear()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkDeleteConfirm = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
     if (showMoveSpaceDialog) {
         AlertDialog(onDismissRequest = { showMoveSpaceDialog = false }, title = { Text("공간 일괄 이동") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("선택한 ${selectedIds.size}개의 기록을 어디로 이동할까요?"); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { spaces.forEach { space -> SuggestionChip(onClick = { onMoveToSpace(selectedIds.toList(), space); selectedIds.clear(); showMoveSpaceDialog = false }, label = { Text(space) }) } } } }, confirmButton = { TextButton(onClick = { showMoveSpaceDialog = false }) { Text(stringResource(R.string.cancel)) } })
     }
@@ -487,7 +514,7 @@ private fun SwipeableGalleryItem(
                     stringResource(
                         R.string.swipe_delete_message,
                         record.title ?: stringResource(R.string.list_untitled)
-                    )
+                    ) + "\n" + stringResource(R.string.delete_irreversible_notice)
                 )
             },
             confirmButton = {
