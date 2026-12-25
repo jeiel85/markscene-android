@@ -2,6 +2,7 @@ package com.markscene.app.ui
 
 import android.net.Uri
 import android.content.Intent
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,20 +30,26 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -87,6 +94,7 @@ import com.markscene.app.ui.screen.RecordListScreen
 import com.markscene.app.ui.screen.SettingsScreen
 import com.markscene.app.ui.screen.SpaceTimelineScreen
 import com.markscene.app.ui.screen.TodayScreen
+import com.markscene.app.ui.security.AutoLockPolicy
 import com.markscene.app.ui.security.BiometricAuthenticator
 import com.markscene.app.ui.util.SecureScreenEffect
 import com.markscene.app.ui.util.StorageCleaner
@@ -121,6 +129,7 @@ private const val PRIVACY_ROUTE = "privacy_notice"
 private const val PRIVACY_DASHBOARD_ROUTE = "privacy_dashboard"
 private const val ONBOARDING_ROUTE = "onboarding"
 private const val SMART_ALBUM_ROUTE = "smart_album"
+private const val MAIN_CONTENT_STATE_KEY = "main_content"
 
 private const val SOURCE_CAPTURE = "capture"
 private const val SOURCE_IMPORT = "import"
@@ -214,8 +223,7 @@ private val MIGRATION_9_10 = object : Migration(9, 10) {
 @Composable
 fun MarkSceneApp(
     sharedContent: SharedContent.Record? = null,
-    onSharedContentHandled: () -> Unit = {},
-    appBackgrounded: Boolean = false
+    onSharedContentHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = remember(context) {
@@ -282,12 +290,33 @@ fun MarkSceneApp(
         StorageCleaner.cleanup(context)
     }
 
-    // Auto-lock: when app returns from background and auto-lock is enabled
-    LaunchedEffect(appBackgrounded) {
-        if (appBackgrounded && isAutoLockEnabled && isBiometricLockEnabled) {
-            isAppLocked = true
+    // 자동 잠금: 앱이 백그라운드로 갈 때마다 잠근다. 잠그면 아래 본문(NavHost)이 화면에서 빠지고
+    // 잠금 화면만 남으며, 본문의 저장 가능한 상태는 mainContentStateHolder 가 보관했다가 되돌린다.
+    val autoLockPolicy = remember { AutoLockPolicy() }
+    val autoLockActive by rememberUpdatedState(isAutoLockEnabled && isBiometricLockEnabled)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    val shouldLock = autoLockPolicy.onStop(
+                        autoLockEnabled = autoLockActive,
+                        isChangingConfigurations = activity?.isChangingConfigurations == true,
+                        nowMs = SystemClock.elapsedRealtime()
+                    )
+                    if (shouldLock) isAppLocked = true
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (autoLockPolicy.onStart(autoLockActive, SystemClock.elapsedRealtime())) isAppLocked = true
+                }
+                Lifecycle.Event.ON_RESUME -> autoLockPolicy.onResume()
+                else -> Unit
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val mainContentStateHolder = rememberSaveableStateHolder()
     LaunchedEffect(isGalleryHidden) {
         if (isGalleryHidden) {
             GalleryHideHelper.ensureNoMediaForRecordsDir(context)
@@ -427,7 +456,7 @@ fun MarkSceneApp(
                 LaunchedEffect(it) { kotlinx.coroutines.delay(3000); backupStatusMessage = null }
             }
         }
-    } else {
+    } else mainContentStateHolder.SaveableStateProvider(MAIN_CONTENT_STATE_KEY) {
         BackHandler {
             navigateBackByDepth()
         }
@@ -529,6 +558,7 @@ fun MarkSceneApp(
                         initialMemo = initialMemo,
                         localImageTagger = localTagger,
                         textRecognizer = textRecognizer,
+                        onLaunchExternalPicker = { autoLockPolicy.onPickerLaunched() },
                         onSave = { record, memoryTypes, isWorthRecalling ->
                             // 기록 → 기억 맥락 → 기억 유형 순서로 한 트랜잭션에 저장한다.
                             // (예전에는 기억 유형이 부모 기록보다 먼저 들어가 외래 키 위반으로 앱이 죽었다.)
@@ -885,10 +915,22 @@ fun MarkSceneApp(
                                 backupStatusMessage = "브라우저를 열 수 없습니다: ${e.message}"
                             }
                         },
-                        onExportBackup = { exportLauncher.launch("MarkScene_Backup_${System.currentTimeMillis()}.zip") },
-                        onImportBackup = { importLauncher.launch(arrayOf("application/zip")) },
-                        onExportCsv = { csvExportLauncher.launch("MarkScene_Data_${System.currentTimeMillis()}.csv") },
-                        onExportMarkdown = { mdExportLauncher.launch("MarkScene_Records_${System.currentTimeMillis()}.md") },
+                        onExportBackup = {
+                            autoLockPolicy.onPickerLaunched()
+                            exportLauncher.launch("MarkScene_Backup_${System.currentTimeMillis()}.zip")
+                        },
+                        onImportBackup = {
+                            autoLockPolicy.onPickerLaunched()
+                            importLauncher.launch(arrayOf("application/zip"))
+                        },
+                        onExportCsv = {
+                            autoLockPolicy.onPickerLaunched()
+                            csvExportLauncher.launch("MarkScene_Data_${System.currentTimeMillis()}.csv")
+                        },
+                        onExportMarkdown = {
+                            autoLockPolicy.onPickerLaunched()
+                            mdExportLauncher.launch("MarkScene_Records_${System.currentTimeMillis()}.md")
+                        },
                         onDeleteTagCorrection = { original -> scope.launch { database.tagCorrectionDao().delete(original) } },
                         externalMessage = backupStatusMessage,
                         onMessageShown = { backupStatusMessage = null },

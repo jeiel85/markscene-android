@@ -20,9 +20,6 @@ import com.markscene.app.ui.util.SharedContentParser
 import androidx.fragment.app.FragmentActivity
 
 class MainActivity : FragmentActivity() {
-    // Track if app went to background for auto-lock
-    private var appBackgrounded = false
-
     // 공유받은 내용을 한 번만 처리하기 위한 표시. 화면 회전 등으로 Activity 가 다시 만들어져도
     // 같은 공유 인텐트로 기록 생성 화면을 다시 열지 않도록 저장 상태에 남긴다.
     private var sharedContentHandled = false
@@ -68,8 +65,7 @@ class MainActivity : FragmentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     MarkSceneApp(
                         sharedContent = sharedRecord,
-                        onSharedContentHandled = { sharedContentHandled = true },
-                        appBackgrounded = appBackgrounded
+                        onSharedContentHandled = { sharedContentHandled = true }
                     )
                 }
             }
@@ -79,16 +75,6 @@ class MainActivity : FragmentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_SHARED_CONTENT_HANDLED, sharedContentHandled)
-    }
-
-    override fun onStop() {
-        super.onStop()
-        appBackgrounded = true
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // Reset the flag - MarkSceneApp will handle the lock check
     }
 
     private fun isLaunchedFromHistory(intent: Intent): Boolean =

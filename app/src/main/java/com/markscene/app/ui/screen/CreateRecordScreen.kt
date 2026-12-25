@@ -124,6 +124,8 @@ fun CreateRecordScreen(
      */
     onSave: suspend (record: PhotoRecord, memoryTypes: List<String>, isWorthRecalling: Boolean) -> Boolean,
     onLearnTagCorrection: (original: String, corrected: String) -> Unit = { _, _ -> },
+    /** 사진·오디오 선택기를 띄우기 직전에 알린다(선택기에 다녀오는 동안 자동 잠금을 미루기 위함). */
+    onLaunchExternalPicker: () -> Unit = {},
     onBack: () -> Unit
 ) {
     SecureScreenEffect()
@@ -385,7 +387,8 @@ fun CreateRecordScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.clickable { 
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                pickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) 
+                                onLaunchExternalPicker()
+                                pickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             }
                         ) {
                             Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
@@ -457,6 +460,7 @@ fun CreateRecordScreen(
                     confirmButton = {
                         TextButton(onClick = {
                             showAudioNotice = false
+                            onLaunchExternalPicker()
                             audioPickerLauncher.launch(arrayOf("audio/*"))
                         }) { Text("확인") }
                     },
