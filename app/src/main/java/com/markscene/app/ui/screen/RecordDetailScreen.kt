@@ -46,7 +46,6 @@ import com.markscene.app.core.model.PhotoRecord
 import com.markscene.app.ui.util.GalleryHideHelper
 import com.markscene.app.ui.util.SecureScreenEffect
 import com.markscene.app.ui.util.SocialShareHelper
-import com.markscene.app.ui.util.ImageCropper
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -111,25 +110,6 @@ fun RecordDetailScreen(
                     }
                 },
                 actions = {
-                    // Crop & save as new record
-                    IconButton(
-                        onClick = {
-                            scope.launch {
-                                val croppedFile = ImageCropper.cropCenterSquare(context, Uri.parse(record.imageUri))
-                                if (croppedFile != null) {
-                                    statusMessage = "중앙 크롭 이미지가 저장되었습니다."
-                                } else {
-                                    statusMessage = "크롭 실패"
-                                }
-                            }
-                        },
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .background(Color.Black.copy(alpha = 0.3f), CircleShape)
-                            .semantics { contentDescription = "이미지 크롭" }
-                    ) {
-                        Icon(Icons.Default.Crop, contentDescription = null, tint = Color.White)
-                    }
                     // Social share
                     IconButton(
                         onClick = {

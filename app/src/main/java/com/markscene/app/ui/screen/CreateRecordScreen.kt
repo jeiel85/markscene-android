@@ -332,20 +332,22 @@ fun CreateRecordScreen(
                     IconButton(
                         onClick = {
                             val currentUri = imageUri ?: return@IconButton
-                            val croppedFile = ImageCropper.cropCenterSquare(context, currentUri)
-                            if (croppedFile != null) {
-                                imageUri = Uri.fromFile(croppedFile)
-                                statusText = "이미지를 정사각형으로 크롭했습니다."
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            } else {
-                                statusText = context.getString(R.string.create_save_failed)
+                            scope.launch {
+                                val croppedFile = ImageCropper.cropCenterSquare(context, currentUri)
+                                if (croppedFile != null) {
+                                    imageUri = Uri.fromFile(croppedFile)
+                                    statusText = context.getString(R.string.create_crop_done)
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                } else {
+                                    statusText = context.getString(R.string.create_crop_failed)
+                                }
                             }
                         },
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(12.dp)
                             .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-                            .semantics { contentDescription = "이미지 크롭" }
+                            .semantics { contentDescription = context.getString(R.string.create_crop) }
                     ) {
                         Icon(Icons.Default.Crop, contentDescription = null, tint = Color.White)
                     }
