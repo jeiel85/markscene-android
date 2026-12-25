@@ -204,6 +204,15 @@ class RoomRecordRepository(
             entities.map { it.memoryType }
         }
 
+    /** 기록 id → 그 기록의 기억 유형 이름 목록. */
+    fun observeMemoryTypesByRecord(): Flow<Map<String, List<String>>> =
+        memoryContextDao.observeAllMemoryTypes().map { rows ->
+            rows.groupBy({ it.recordId }, { it.memoryType })
+        }
+
+    /** "다시 볼 기록"으로 표시한 기록 id. */
+    fun observeRecallRecordIds(): Flow<List<String>> = memoryContextDao.observeRecallRecordIds()
+
     suspend fun getMemoryContext(recordId: String): MemoryContext? =
         memoryContextDao.getByRecordId(recordId)?.let { entity ->
             MemoryContext(

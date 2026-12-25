@@ -73,11 +73,11 @@ import com.markscene.app.core.model.AnalysisStatus
 import com.markscene.app.core.model.ChatMessage
 import com.markscene.app.core.model.MemoryContext
 import com.markscene.app.core.model.MemorySource
-import com.markscene.app.core.model.PhotoRecord
 import com.markscene.app.core.model.PhotoTag
 import com.markscene.app.core.model.TagSource
 import com.markscene.app.data.backup.BackupManager
 import com.markscene.app.data.backup.DataExporter
+import com.markscene.app.data.record.RecallSelector
 import com.markscene.app.data.record.RecordFileStore
 import com.markscene.app.data.record.RoomRecordRepository
 import com.markscene.app.data.settings.SecureTokenStore
@@ -138,8 +138,6 @@ private const val SOURCE_IMPORT = "import"
 
 private val BOTTOM_NAV_ROUTES = setOf(TODAY_ROUTE, SEARCH_ROUTE, RECALL_ROUTE, SETTINGS_ROUTE)
 
-private val RECALL_KEYWORDS = listOf("나중에", "확인", "만들기", "사야 함", "정리", "TODO")
-
 internal fun fallbackRouteAfterBackPop(currentRoute: String?): String? {
     return when {
         currentRoute == null -> TODAY_ROUTE
@@ -147,16 +145,6 @@ internal fun fallbackRouteAfterBackPop(currentRoute: String?): String? {
         currentRoute in BOTTOM_NAV_ROUTES -> TODAY_ROUTE
         else -> TODAY_ROUTE
     }
-}
-
-private fun computeRecallRecords(allRecords: List<PhotoRecord>): List<PhotoRecord> {
-    val keywordLower = RECALL_KEYWORDS.map { it.lowercase() }
-    return allRecords.filter { record ->
-        val memoContains = record.memo?.let { memo ->
-            keywordLower.any { memo.lowercase().contains(it) }
-        } ?: false
-        memoContains
-    }.sortedByDescending { it.createdAt }
 }
 
 private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -261,7 +249,6 @@ fun MarkSceneApp(
     val recordFileStore = remember { RecordFileStore(context.applicationContext.filesDir) }
     val authenticator = remember { activity?.let { BiometricAuthenticator(it) } }
 
-    var searchQuery by remember { mutableStateOf("") }
     var showOnboarding by remember { mutableStateOf(!userPrefs.isOnboardingCompleted()) }
     var openSettingsAfterOnboarding by remember { mutableStateOf(false) }
     var localVlmModelName by remember { mutableStateOf(localVisionModelManager.getModelName()) }
@@ -380,11 +367,13 @@ fun MarkSceneApp(
     val allRecordsFlow = remember(repository) {
         repository.observeRecords().catch { emit(emptyList()) }
     }
-    val visibleRecordsFlow = remember(repository, searchQuery) {
-        repository.search(searchQuery).catch { emit(emptyList()) }
-    }
     val allRecords by allRecordsFlow.collectAsState(initial = emptyList())
-    val visibleRecords by visibleRecordsFlow.collectAsState(initial = emptyList())
+    val memoryTypesByRecord by remember(repository) {
+        repository.observeMemoryTypesByRecord().catch { emit(emptyMap()) }
+    }.collectAsState(initial = emptyMap())
+    val recallFlaggedIds by remember(repository) {
+        repository.observeRecallRecordIds().catch { emit(emptyList()) }
+    }.collectAsState(initial = emptyList())
 
     // In-App Review check (after app stabilizes)
     LaunchedEffect(allRecords.size) {
@@ -598,13 +587,14 @@ fun MarkSceneApp(
                     )
                 }
                 composable(SEARCH_ROUTE) {
-                    val allTags = remember(visibleRecords) {
-                        visibleRecords.flatMap { it.tags }.map { it.name }.distinct()
+                    val allTags = remember(allRecords) {
+                        allRecords.flatMap { it.tags }.map { it.name }.distinct()
                     }
-                    val recentSearches = remember { userPrefs.getRecentSearches() }
+                    var recentSearches by remember { mutableStateOf(userPrefs.getRecentSearches()) }
                     val savedLayout = remember { userPrefs.getPreferredLayout() }
                     RecordListScreen(
-                        records = visibleRecords,
+                        records = allRecords,
+                        memoryTypesByRecord = memoryTypesByRecord,
                         recentSearches = recentSearches,
                         allTags = allTags,
                         currentLayout = when (savedLayout) {
@@ -612,24 +602,30 @@ fun MarkSceneApp(
                             "LIST" -> com.markscene.app.ui.screen.LayoutType.LIST
                             else -> com.markscene.app.ui.screen.LayoutType.GRID_2
                         },
-                        onSearch = { query ->
-                            searchQuery = query
-                            if (query.isNotBlank()) {
-                                userPrefs.addRecentSearch(query)
-                            }
+                        onSearchSubmitted = { query ->
+                            // 글자를 칠 때마다가 아니라, 검색을 확정했을 때만 최근 검색에 남긴다.
+                            userPrefs.addRecentSearch(query)
+                            recentSearches = userPrefs.getRecentSearches()
                         },
                         onDeleteRecords = { ids -> scope.launch { deleteRecordsWithFiles(ids) } },
                         onMoveToSpace = { ids, space -> scope.launch { repository.updateRecordsSpace(ids, space) } },
                         onOpenDetail = { recordId -> navController.navigate("$DETAIL_ROUTE/$recordId") },
+                        onCapturePhoto = { navController.navigate("$CREATE_RECORD_ROUTE/$SOURCE_CAPTURE") },
+                        onImportPhoto = { navController.navigate("$CREATE_RECORD_ROUTE/$SOURCE_IMPORT") },
                         onBack = { navigateBackByDepth() },
-                        onClearRecentSearches = { userPrefs.clearRecentSearches() },
+                        onClearRecentSearches = {
+                            userPrefs.clearRecentSearches()
+                            recentSearches = emptyList()
+                        },
                         onLayoutChange = { layout ->
                             userPrefs.setPreferredLayout(layout.name)
                         }
                     )
                 }
                 composable(RECALL_ROUTE) {
-                    val recallRecords = remember(allRecords) { computeRecallRecords(allRecords) }
+                    val recallRecords = remember(allRecords, recallFlaggedIds, memoryTypesByRecord) {
+                        RecallSelector.select(allRecords, recallFlaggedIds.toSet(), memoryTypesByRecord)
+                    }
                     RecallScreen(
                         recallRecords = recallRecords,
                         onOpenDetail = { recordId -> navController.navigate("$DETAIL_ROUTE/$recordId") }
