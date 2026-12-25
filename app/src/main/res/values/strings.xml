@@ -179,7 +179,9 @@
     <string name="settings_auto_lock_desc">앱이 백그라운드로 전환되면 재진입 시 생체 인증 요구</string>
     
     <!-- Backup/Restore Results -->
-    <string name="backup_success">백업이 성공적으로 완료되었습니다.</string>
+    <string name="backup_done">기록 %1$d개를 백업했습니다.</string>
+    <string name="backup_missing_images">사진 파일을 찾지 못한 기록 %1$d개는 사진 없이 담겼습니다.</string>
+    <string name="restore_skipped_without_image">백업에 사진이 없는 기록 %1$d개는 건너뛰었습니다.</string>
     <string name="backup_failed">백업 실패: %1$s</string>
     <string name="restore_success">%1$d개의 기록을 복구했습니다.</string>
     <string name="restore_failed">복구 실패: %1$s</string>

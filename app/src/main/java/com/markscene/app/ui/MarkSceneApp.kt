@@ -244,7 +244,14 @@ fun MarkSceneApp(
     val localVisionModelManager = remember { LocalVisionModelManager(context.applicationContext, userPrefs) }
     val localVlmProvider = remember { LocalVlmAdvancedVisionProvider(context.applicationContext, localVisionModelManager) }
     val repository = remember { RoomRecordRepository(database.recordDao(), database.advancedAnalysisDao(), database.chatMessageDao(), database.memoryContextDao(), database.recordFtsDao()) }
-    val backupManager = remember { BackupManager(context.applicationContext, repository) }
+    val backupManager = remember {
+        BackupManager(
+            context = context.applicationContext,
+            repository = repository,
+            runInTransaction = { block -> database.withTransaction { block() } }
+        )
+    }
+    var lastBackupAt by remember { mutableStateOf(userPrefs.getLastBackupAt()) }
     val recordFileStore = remember { RecordFileStore(context.applicationContext.filesDir) }
     val authenticator = remember { activity?.let { BiometricAuthenticator(it) } }
 
@@ -323,14 +330,29 @@ fun MarkSceneApp(
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         uri?.let { scope.launch {
             val result = backupManager.exportBackup(it)
-            backupStatusMessage = if (result.isSuccess) "백업이 성공적으로 완료되었습니다." else "백업 실패: ${result.exceptionOrNull()?.message}"
+            backupStatusMessage = result.fold(
+                onSuccess = { summary ->
+                    val now = System.currentTimeMillis()
+                    userPrefs.setLastBackupAt(now)
+                    lastBackupAt = now
+                    context.getString(R.string.backup_done, summary.recordCount) +
+                        if (summary.missingImages > 0) " " + context.getString(R.string.backup_missing_images, summary.missingImages) else ""
+                },
+                onFailure = { e -> context.getString(R.string.backup_failed, e.message ?: e.javaClass.simpleName) }
+            )
         }}
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { scope.launch {
             val result = backupManager.importBackup(it)
-            backupStatusMessage = if (result.isSuccess) "${result.getOrNull()}개의 기록을 복구했습니다." else "복구 실패: ${result.exceptionOrNull()?.message}"
+            backupStatusMessage = result.fold(
+                onSuccess = { summary ->
+                    context.getString(R.string.restore_success, summary.restoredCount) +
+                        if (summary.skippedWithoutImage > 0) " " + context.getString(R.string.restore_skipped_without_image, summary.skippedWithoutImage) else ""
+                },
+                onFailure = { e -> context.getString(R.string.restore_failed, e.message ?: e.javaClass.simpleName) }
+            )
         }}
     }
 
@@ -949,7 +971,12 @@ fun MarkSceneApp(
                         tagCount = tagCount,
                         hasLocalVlmModel = hasLocalVlmModel,
                         isBiometricEnabled = isBiometricLockEnabled,
-                        lastBackupDate = null,
+                        lastBackupDate = lastBackupAt?.let { backupAt ->
+                            remember(backupAt) {
+                                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                                    .format(java.util.Date(backupAt))
+                            }
+                        },
                         onBack = { navigateBackByDepth() }
                     )
                 }

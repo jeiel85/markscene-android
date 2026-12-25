@@ -104,6 +104,15 @@ class UserPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_AUTO_LOCK, enabled).apply()
     }
 
+    /** 마지막으로 통합 백업(ZIP)에 성공한 시각. 한 번도 백업하지 않았으면 null. */
+    fun getLastBackupAt(): Long? {
+        return prefs.getLong(KEY_LAST_BACKUP_AT, 0L).takeIf { it > 0L }
+    }
+
+    fun setLastBackupAt(timeMs: Long) {
+        prefs.edit().putLong(KEY_LAST_BACKUP_AT, timeMs).apply()
+    }
+
     /**
      * Get preferred gallery layout type.
      */
@@ -146,6 +155,7 @@ class UserPreferences(context: Context) {
         private const val KEY_SCREENSHOT_BLOCK = "screenshot_block"
         private const val KEY_AUTO_LOCK = "auto_lock"
         private const val KEY_PREFERRED_LAYOUT = "preferred_layout"
+        private const val KEY_LAST_BACKUP_AT = "last_backup_at"
         private const val KEY_LOCAL_VLM_MODEL_PATH = "local_vlm_model_path"
         private const val KEY_LOCAL_VLM_MODEL_NAME = "local_vlm_model_name"
     }
