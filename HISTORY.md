@@ -1,5 +1,23 @@
 # HISTORY.md
 
+## 2026-12-25 — 아이콘 교체 + 대상 API 36 + v2.6.11 릴리스 준비
+
+- 날짜: 2026-12-25
+- 작업: 런처 아이콘을 새 그림으로 교체하고, `compileSdk`·`targetSdk`를 36으로 올리고, v2.6.10 이후 머지된 변경(#10 텍스트 공유, #21·#22 Play 업로드 워크플로)을 묶어 v2.6.11 / 271로 정리.
+- 변경 파일:
+  1. 아이콘: `res/mipmap-anydpi-v26/ic_launcher*.xml`(배경 `@color/ic_launcher_art_bg`, 전경 `@drawable/ic_launcher_art`), `res/drawable-nodpi/ic_launcher_art.webp`(신규), `res/values/ic_launcher_art.xml`(신규), `res/drawable/ic_launcher_background.xml`·`ic_launcher_foreground.xml`(삭제), `widget/MarkSceneWidget.kt`(위젯 머리 로고를 `R.mipmap.ic_launcher`로), `docs/assets/app-icon.png`, `docs/favicon.svg`, `art/icon-1024.png`·`art/icon-512.png`(원본).
+  2. 대상 API 36: `app/build.gradle.kts`(36), `gradle/libs.versions.toml`(AGP `8.10.1`), `gradle/wrapper/gradle-wrapper.properties`(Gradle `8.11.1`), `.agent/decisions.md`.
+  3. 버전: `gradle/libs.versions.toml`(`2.6.11 / 271`), `README.md`, `docs/index.html`, `docs/STORE_LISTING_KO.md`, `docs/RELEASE_CHECKLIST.md`, `CHANGELOG.md`.
+- 의존성 변경 이유: AGP 릴리스 노트에서 API 36을 지원한다고 적힌 첫 버전이 8.10이고 그 최소 Gradle이 8.11.1. Kotlin `2.0.20`·KSP는 compileSdk 36에 필요하지 않아 그대로 둠(근거는 `.agent/decisions.md`).
+- 위젯 로고: 이전 `ic_launcher_foreground` 벡터는 단색 글리프가 아니라 옛 로고 그림이라 남기지 않고, 런처와 같은 아이콘을 쓰도록 함.
+- Android 16 동작 변경 대조(코드를 읽어 확인, 고칠 곳 없음): edge-to-edge opt-out 미사용, `onBackPressed`/`KEYCODE_BACK` 미사용(Compose `BackHandler`), 방향·크기 조절 제한 없음, 예약 작업·포그라운드 서비스·JobScheduler 없음, 중첩 인텐트 재실행 없음, 로컬 네트워크 접근 없음.
+- 건드리지 않은 것: Play 등록정보용 `store-assets/`와 `scripts/generate_store_assets.py`(옛 아이콘 그대로), 서명 설정.
+- 검증: 로컬 Gradle·에뮬레이터는 가용 램 부족으로 생략, PR의 GitHub Actions(lint·단위 테스트·빌드·API 30 에뮬레이터 스모크)로 검증. 실기기 확인 없음.
+- 후속 작업:
+  - Android 16 기기에서 확인: 화면 사이 뒤로 가기(미리보기 전환 포함), 기록 목록 선택 모드에서 뒤로 가기, 오늘 화면에서 뒤로 가기로 종료, 각 화면의 상단·하단 시스템 바 여백(온보딩·잠금 화면·촬영 화면 포함), 홈 화면 위젯의 아이콘 표시, 태블릿 회전.
+  - `NavHost`가 바깥 `Scaffold`의 여백을 `padding`으로만 받고 `consumeWindowInsets`는 하지 않아, edge-to-edge 기기(Android 15 이상)에서 안쪽 화면의 상단 바·하단 여백이 한 번 더 들어갈 수 있음. 대상 35에서도 같은 구조였으므로 기기에서 본 뒤 판단.
+  - Play 등록정보 아이콘을 바꿀 때 `store-assets/MarkScene_icon_512.png`와 생성 스크립트도 함께 교체.
+
 ## 2026-12-03 — 외부 공유로 기록하기 보완 (#10)
 
 - 날짜: 2026-12-03

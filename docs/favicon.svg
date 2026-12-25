@@ -1,7 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#0b1020"/>
-  <rect x="2" y="2" width="28" height="28" rx="5" fill="#14b8a6"/>
-  <rect x="5" y="4" width="22" height="24" rx="3" fill="#e6fffa"/>
-  <polygon points="9,22 13,15 18,18 22,10 25,10 25,22" fill="#0f766e"/>
-  <circle cx="22" cy="9" r="1.5" fill="#0f766e"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="176 177 664 664">
+  <rect x="176" y="177" width="664" height="664" rx="126" fill="#08776E"/>
+  <g transform="rotate(-6.795 512 512)">
+    <rect x="278" y="283" width="456" height="451" rx="23" fill="#FDFDFD"/>
+    <rect x="312" y="320" width="384" height="316" fill="#08776E"/>
+    <circle cx="511" cy="412" r="52" fill="#FDCB3F"/>
+    <path d="M312 547 409 453Q423 440 438 456L592 636H312Z" fill="#FE7158"/>
+    <path d="M440 636 582 508Q596 495 611 511L696 602V636Z" fill="#ED5D4C"/>
+  </g>
+  <path d="M585 262Q585 250 597 250L670 247Q682 247 682 259L687 388 637 358 590 392Z" fill="#FDC217"/>
 </svg>

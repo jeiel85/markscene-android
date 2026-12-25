@@ -73,3 +73,22 @@ Implication:
 - GitHub APK와 Play 버전은 서로 덮어 설치할 수 없습니다(지우고 다시 설치).
 - 업로드 키를 바꾸면(Play Console 업로드 키 재설정) 워크플로 지문과 환경 Secrets를 함께 바꿉니다.
 
+
+## 2026-12-25 - Target API 36 Toolchain
+
+Decision:
+- `compileSdk`·`targetSdk`를 36으로 올리고, 빌드 도구는 그에 필요한 만큼만 올립니다: AGP `8.6.1` → `8.10.1`, Gradle wrapper `8.7` → `8.11.1`.
+- Kotlin `2.0.20`, KSP `2.0.20-1.0.24`, Compose BOM과 나머지 라이브러리 버전은 그대로 둡니다.
+- 앱 코드는 바꾸지 않습니다. 루트의 항상 켜진 `BackHandler`(`MarkSceneApp.kt`)도 그대로 둡니다.
+
+Reason:
+- Google Play가 API 36 미만을 대상으로 하는 업데이트를 받지 않습니다.
+- AGP 릴리스 노트 기준으로 API 36을 지원한다고 적힌 첫 버전이 AGP 8.10입니다(8.9는 최대 API 35). AGP 8.10의 최소 Gradle은 8.11.1입니다. AGP 8.11 이상은 Gradle 8.13이 필요해 더 큰 변경이 됩니다.
+- Kotlin 문서의 호환표에서 KGP 2.0.20이 "fully supported"인 범위는 AGP 8.5 / Gradle 8.8까지입니다. 기존 AGP 8.6.1도 이미 그 범위 밖이었고, 범위를 맞추려면 Kotlin 2.2 이상으로 올려야 해서 KSP·Compose 컴파일러·`kotlinOptions` DSL까지 함께 바뀝니다. compileSdk 36에는 필요하지 않아 올리지 않았습니다. 이 조합이 실제로 빌드되는지는 CI(lint·단위 테스트·빌드·에뮬레이터 스모크)로 확인합니다.
+- Android 16(대상 36) 동작 변경을 코드와 대조한 결과 고칠 곳이 없었습니다: edge-to-edge opt-out 미사용, `onBackPressed`/`KEYCODE_BACK` 미사용(Compose `BackHandler`만 사용), 방향·크기 조절 제한 없음, 예약 작업·포그라운드 서비스·JobScheduler 없음, 중첩 인텐트 재실행 없음, 로컬 네트워크 접근 없음.
+- 루트 `BackHandler`를 끄면 오늘 화면에서 뒤로 가기가 시스템 기본 동작(작업을 뒤로 보냄)이 되어 `activity.finish()`가 호출되지 않습니다. 생체 잠금만 켜고 자동 잠금은 끈 사용자는 앱을 다시 열 때 잠금이 걸리지 않게 되므로, 홈으로 돌아가는 미리보기 애니메이션을 포기하고 현재 동작을 유지합니다.
+
+Implication:
+- Android 16 기기에서는 화면 사이 뒤로 가기에 Navigation Compose의 미리보기 전환이 보이고, 오늘 화면에서 뒤로 가면 미리보기 없이 앱이 종료됩니다.
+- 로컬에서 빌드하려면 Gradle 8.11.1 배포본을 새로 받습니다.
+- 다음에 Kotlin을 올릴 때 AGP·Gradle·KSP 호환표를 함께 맞춥니다.
