@@ -25,6 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -135,13 +138,16 @@ fun CreateRecordScreen(
     val haptic = LocalHapticFeedback.current
     val defaultSpaces = listOf("책상", "주방", "창고", "아이방", "사무실", "거실", "기타")
 
-    var imageUri by remember { mutableStateOf<Uri?>(initialImageUri) }
-    var title by remember { mutableStateOf(initialTitle.orEmpty()) }
-    var memo by remember { mutableStateOf(initialMemo.orEmpty()) }
-    var selectedSpace by remember { mutableStateOf<String?>(null) }
-    var audioMemoUri by remember { mutableStateOf<Uri?>(null) }
-    var ocrText by remember { mutableStateOf<String?>(null) }
-    var customTag by remember { mutableStateOf("") }
+    // 작성 중인 내용은 화면 회전이나 잠금으로 화면이 다시 만들어져도 남도록 저장 가능한 상태로 둔다.
+    var imageUri by rememberSaveable { mutableStateOf<Uri?>(initialImageUri) }
+    var title by rememberSaveable { mutableStateOf(initialTitle.orEmpty()) }
+    var memo by rememberSaveable { mutableStateOf(initialMemo.orEmpty()) }
+    var selectedSpace by rememberSaveable { mutableStateOf<String?>(null) }
+    var audioMemoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var ocrText by rememberSaveable { mutableStateOf<String?>(null) }
+    var customTag by rememberSaveable { mutableStateOf("") }
+    // 태그 초안을 이미 만든 사진. 화면이 다시 만들어졌을 때 같은 사진을 또 분석해 수정한 태그를 덮어쓰지 않게 한다.
+    var analyzedImageUri by rememberSaveable { mutableStateOf<String?>(null) }
     // 다른 앱에서 텍스트만 공유받은 경우: 기록에는 사진이 필요하므로 사진을 고르라고 안내한다.
     val sharedTextOnly = initialImageUri == null && (!initialTitle.isNullOrBlank() || !initialMemo.isNullOrBlank())
     var statusText by remember {
@@ -152,10 +158,10 @@ fun CreateRecordScreen(
     var showCameraRationale by remember { mutableStateOf(false) }
     var showAudioNotice by remember { mutableStateOf(false) }
     
-    val editableTags = remember { mutableStateListOf<String>() }
-    val originalAiSuggestions = remember { mutableStateListOf<String>() }
-    val selectedMemoryTypes = remember { mutableStateListOf<MemoryType>() }
-    var isWorthRecalling by remember { mutableStateOf(false) }
+    val editableTags = rememberSaveable(saver = StringStateListSaver) { mutableStateListOf<String>() }
+    val originalAiSuggestions = rememberSaveable(saver = StringStateListSaver) { mutableStateListOf<String>() }
+    val selectedMemoryTypes = rememberSaveable(saver = MemoryTypeStateListSaver) { mutableStateListOf<MemoryType>() }
+    var isWorthRecalling by rememberSaveable { mutableStateOf(false) }
 
     val pickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -195,6 +201,7 @@ fun CreateRecordScreen(
 
     LaunchedEffect(imageUri) {
         val uri = imageUri ?: return@LaunchedEffect
+        if (uri.toString() == analyzedImageUri) return@LaunchedEffect
         isAnalyzing = true
         statusText = analyzingMsg
         try {
@@ -202,13 +209,16 @@ fun CreateRecordScreen(
             val ocrResult = textRecognizer.recognizeText(uri)
             
             val suggestionNames = tagsResult.map { it.name }
+            // 사진을 바꾸거나 잘라 다시 분석할 때, 사용자가 직접 넣은 태그는 남긴다.
+            val userAddedTags = editableTags.filter { it !in originalAiSuggestions }
             editableTags.clear()
-            editableTags.addAll(suggestionNames)
+            editableTags.addAll((suggestionNames + userAddedTags).distinct())
             
             originalAiSuggestions.clear()
             originalAiSuggestions.addAll(suggestionNames)
             
             ocrText = ocrResult.getOrNull()
+            analyzedImageUri = uri.toString()
             statusText = doneMsg
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         } catch (e: Exception) {
@@ -715,6 +725,16 @@ private fun createCaptureTarget(context: Context): CaptureTarget {
 
 private const val SOURCE_CAPTURE = "capture"
 private const val SOURCE_IMPORT = "import"
+
+private val StringStateListSaver = listSaver<SnapshotStateList<String>, String>(
+    save = { it.toList() },
+    restore = { it.toMutableStateList() }
+)
+
+private val MemoryTypeStateListSaver = listSaver<SnapshotStateList<MemoryType>, String>(
+    save = { types -> types.map { it.name } },
+    restore = { names -> names.mapNotNull { MemoryType.fromString(it) }.toMutableStateList() }
+)
 
 private suspend fun ListenableFuture<ProcessCameraProvider>.await(
     executor: java.util.concurrent.Executor
