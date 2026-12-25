@@ -64,6 +64,7 @@ import com.markscene.app.BuildConfig
 import com.markscene.app.R
 import com.markscene.app.ai.provider.LocalVisionModelManager
 import com.markscene.app.ai.provider.LocalVlmAdvancedVisionProvider
+import com.markscene.app.ai.provider.LocalVlmDownloader
 import com.markscene.app.ai.provider.MlKitLocalImageTagger
 import com.markscene.app.ai.provider.MlKitTextRecognizer
 import com.markscene.app.core.database.MarkSceneDatabase
@@ -264,9 +265,12 @@ fun MarkSceneApp(
     var openSettingsAfterOnboarding by remember { mutableStateOf(false) }
     var localVlmModelName by remember { mutableStateOf(localVisionModelManager.getModelName()) }
     var hasLocalVlmModel by remember { mutableStateOf(localVisionModelManager.getModelPath() != null) }
-    var isLocalVlmModelDownloading by remember { mutableStateOf(false) }
-    var localVlmDownloadedBytes by remember { mutableStateOf(0L) }
-    var localVlmTotalBytes by remember { mutableStateOf(0L) }
+    // 모델 다운로드는 화면이 다시 만들어져도 끊기지 않도록 앱 프로세스 수명의 다운로더에서 돌린다.
+    val vlmDownloader = LocalVlmDownloader.shared
+    val vlmDownloadState by vlmDownloader.state.collectAsState()
+    val isLocalVlmModelDownloading = vlmDownloadState.isDownloading
+    val localVlmDownloadedBytes = vlmDownloadState.downloadedBytes
+    val localVlmTotalBytes = vlmDownloadState.totalBytes
     var hasHuggingFaceToken by remember { mutableStateOf(!secureTokenStore.getHuggingFaceToken().isNullOrBlank()) }
     var isBiometricLockEnabled by remember {
         mutableStateOf(try { securityStore.isBiometricLockEnabled() } catch (e: Exception) { false })
@@ -280,6 +284,25 @@ fun MarkSceneApp(
     // 다른 앱에서 공유받은 내용. 온보딩·잠금이 끝나 메인 화면이 그려진 뒤 한 번만 기록 생성 화면으로 넘긴다.
     var pendingShare by remember { mutableStateOf(sharedContent) }
     var pendingQuickCapture by remember { mutableStateOf(openCaptureOnLaunch) }
+
+    // 모델 다운로드가 끝나면(그 사이 화면이 다시 만들어졌더라도) 결과를 한 번 안내한다.
+    LaunchedEffect(vlmDownloadState.result) {
+        val result = vlmDownloadState.result ?: return@LaunchedEffect
+        vlmDownloader.consumeResult()
+        if (result.isSuccess) {
+            localVlmModelName = result.getOrNull()
+            hasLocalVlmModel = localVisionModelManager.getModelPath() != null
+            backupStatusMessage = context.getString(
+                R.string.settings_local_vlm_downloaded,
+                localVlmModelName ?: "local model"
+            )
+        } else {
+            backupStatusMessage = context.getString(
+                R.string.settings_local_vlm_failed,
+                result.exceptionOrNull()?.message ?: "unknown"
+            )
+        }
+    }
 
     // 홈 화면 위젯에 보여 줄 기록 개수를 알려 준다.
     LaunchedEffect(repository) {
@@ -870,36 +893,18 @@ fun MarkSceneApp(
                                 if (requiresLicense && token.isNullOrBlank()) {
                                     backupStatusMessage = context.getString(R.string.settings_local_vlm_hf_missing)
                                 } else {
-                                    scope.launch {
-                                        isLocalVlmModelDownloading = true
-                                        localVlmDownloadedBytes = 0L
-                                        localVlmTotalBytes = 0L
-                                        backupStatusMessage = context.getString(R.string.settings_local_vlm_downloading)
-                                        val result = localVisionModelManager.downloadModel(
+                                    val started = vlmDownloader.start { onProgress ->
+                                        localVisionModelManager.downloadModel(
                                             modelUrl = BuildConfig.LOCAL_VLM_MODEL_URL,
                                             displayName = BuildConfig.LOCAL_VLM_MODEL_NAME,
                                             fileName = BuildConfig.LOCAL_VLM_MODEL_FILENAME,
                                             expectedSizeMb = BuildConfig.LOCAL_VLM_MODEL_SIZE_MB,
                                             authToken = token,
-                                            onProgress = { read, total ->
-                                                localVlmDownloadedBytes = read
-                                                localVlmTotalBytes = total
-                                            }
+                                            onProgress = onProgress
                                         )
-                                        isLocalVlmModelDownloading = false
-                                        if (result.isSuccess) {
-                                            localVlmModelName = result.getOrNull()
-                                            hasLocalVlmModel = localVisionModelManager.getModelPath() != null
-                                            backupStatusMessage = context.getString(
-                                                R.string.settings_local_vlm_downloaded,
-                                                localVlmModelName ?: "local model"
-                                            )
-                                        } else {
-                                            backupStatusMessage = context.getString(
-                                                R.string.settings_local_vlm_failed,
-                                                result.exceptionOrNull()?.message ?: "unknown"
-                                            )
-                                        }
+                                    }
+                                    if (started) {
+                                        backupStatusMessage = context.getString(R.string.settings_local_vlm_downloading)
                                     }
                                 }
                             }
