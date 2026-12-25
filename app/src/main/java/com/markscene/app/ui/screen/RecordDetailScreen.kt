@@ -133,13 +133,14 @@ fun RecordDetailScreen(
                     IconButton(
                         onClick = {
                             scope.launch {
-                                SocialShareHelper.shareWithTemplate(context, record)
+                                val shared = SocialShareHelper.shareWithTemplate(context, record)
+                                if (!shared) statusMessage = context.getString(R.string.detail_share_failed)
                             }
                         },
                         modifier = Modifier
                             .padding(8.dp)
                             .background(Color.Black.copy(alpha = 0.3f), CircleShape)
-                            .semantics { contentDescription = "공유하기" }
+                            .semantics { contentDescription = context.getString(R.string.detail_share) }
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, tint = Color.White)
                     }
