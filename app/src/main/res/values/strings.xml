@@ -239,6 +239,11 @@
     <string name="camera_rationale_cancel">나중에</string>
     <string name="create_camera_unavailable">카메라를 시작하지 못했습니다. 다른 앱이 카메라를 쓰고 있는지 확인하거나 사진 가져오기를 이용해 주세요.</string>
 
+    <!-- 오디오 메모 -->
+    <string name="create_audio_attached">오디오 메모가 첨부되었습니다.</string>
+    <string name="create_audio_notice">선택한 오디오 파일은 저장할 때 앱 안으로 복사되어 이 기록에만 연결됩니다. 외부 서버로 전송되지 않습니다.</string>
+    <string name="create_audio_copy_failed">오디오 메모를 복사하지 못했습니다. 다른 파일을 고르거나 오디오 메모를 빼고 저장해 주세요.</string>
+
     <!-- 사진 자르기 -->
     <string name="create_crop">정사각형으로 자르기</string>
     <string name="create_crop_done">사진을 정사각형으로 잘랐습니다.</string>

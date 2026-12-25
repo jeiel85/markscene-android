@@ -54,6 +54,7 @@ import com.markscene.app.core.model.MemoryType
 import com.markscene.app.core.model.PhotoRecord
 import com.markscene.app.core.model.PhotoTag
 import com.markscene.app.core.model.TagSource
+import com.markscene.app.ui.util.AudioMemoStore
 import com.markscene.app.ui.util.ImageCropper
 import com.markscene.app.ui.util.ImageOptimizer
 import com.markscene.app.ui.util.SecureScreenEffect
@@ -62,7 +63,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
-import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
 /**
@@ -185,7 +185,7 @@ fun CreateRecordScreen(
     ) { uri ->
         audioMemoUri = uri
         if (uri != null) {
-            statusText = "오디오 메모가 첨부되었습니다."
+            statusText = context.getString(R.string.create_audio_attached)
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
@@ -249,7 +249,18 @@ fun CreateRecordScreen(
                                     targetFileName = "$recordId.webp"
                                 )
                                 
-                                if (optimizedFile != null) {
+                                // 오디오 메모는 앱 안으로 복사해 둔다(선택기의 URI 는 앱을 다시 켜면 읽을 수 없다).
+                                val pickedAudioUri = audioMemoUri
+                                val audioFile = if (optimizedFile != null && pickedAudioUri != null) {
+                                    AudioMemoStore.importAudio(context, pickedAudioUri, recordId)
+                                } else {
+                                    null
+                                }
+                                if (optimizedFile != null && pickedAudioUri != null && audioFile == null) {
+                                    optimizedFile.delete()
+                                    statusText = context.getString(R.string.create_audio_copy_failed)
+                                    isSaving = false
+                                } else if (optimizedFile != null) {
                                     val tags = editableTags.map { tagName ->
                                         PhotoTag(
                                             id = UUID.randomUUID().toString(),
@@ -266,7 +277,7 @@ fun CreateRecordScreen(
                                         PhotoRecord(
                                             id = recordId,
                                             imageUri = Uri.fromFile(optimizedFile).toString(),
-                                            audioMemoUri = audioMemoUri?.toString(),
+                                            audioMemoUri = audioFile?.let { Uri.fromFile(it).toString() },
                                             title = title.ifBlank { null },
                                             memo = memo.ifBlank { null },
                                             space = selectedSpace,
@@ -280,8 +291,9 @@ fun CreateRecordScreen(
                                         isWorthRecalling
                                     )
                                     if (!saved) {
-                                        // DB 에 들어가지 못한 사진 파일을 남겨 두지 않는다.
+                                        // DB 에 들어가지 못한 사진·오디오 파일을 남겨 두지 않는다.
                                         optimizedFile.delete()
+                                        audioFile?.delete()
                                         statusText = context.getString(R.string.create_save_failed)
                                         isSaving = false
                                     }
@@ -457,7 +469,7 @@ fun CreateRecordScreen(
                 AlertDialog(
                     onDismissRequest = { showAudioNotice = false },
                     title = { Text("오디오 메모 첨부 안내") },
-                    text = { Text("선택한 오디오 파일은 이 기록에만 연결되며 외부 서버로 자동 전송되지 않습니다.") },
+                    text = { Text(stringResource(R.string.create_audio_notice)) },
                     confirmButton = {
                         TextButton(onClick = {
                             showAudioNotice = false
