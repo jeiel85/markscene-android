@@ -37,10 +37,10 @@
     <string name="empty_state_capture">지금 촬영하기</string>
     <string name="empty_state_import">사진 가져오기</string>
     <string name="empty_state_search_title">검색 결과가 없습니다</string>
-    <string name="empty_state_search_desc">다른 키워드로 검색필보세요</string>
+    <string name="empty_state_search_desc">다른 키워드로 검색해 보세요</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_skip">걸너뛰기</string>
+    <string name="onboarding_skip">건너뛰기</string>
     <string name="onboarding_next">다음</string>
     <string name="onboarding_start">시작하기</string>
     <string name="onboarding_title_1">시각적 메모</string>
@@ -65,7 +65,7 @@
     <string name="create_field_tags">태그</string>
     <string name="create_tag_placeholder">태그 직접 입력 후 추가</string>
     <string name="create_image_area">사진 선택 또는 촬영 영역</string>
-    <string name="create_camera_permission">칙\\uB77C 권한이 필요합니다.</string>
+    <string name="create_camera_permission">카메라 권한이 필요합니다.</string>
     <string name="create_save_failed">이미지 처리 실패</string>
 
     <!-- Detail Screen -->
@@ -167,7 +167,7 @@
     <string name="settings_dynamic_colors_desc">배경화면 색상에 맞춰 앱 테마를 자동으로 변경 (Android 12+)</string>
     <string name="settings_true_black">OLED True Black</string>
     <string name="settings_true_black_desc">다크 모드에서 순수한 검은색을 사용해 배터리 절약</string>
-    <string name="settings_restart_onboarding">온볼딩 다시 보기</string>
+    <string name="settings_restart_onboarding">온보딩 다시 보기</string>
     <string name="settings_restart_onboarding_desc">앱 사용 가이드를 다시 확인합니다</string>
 
     <!-- Security -->
