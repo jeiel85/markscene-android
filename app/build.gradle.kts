@@ -10,7 +10,7 @@ plugins {
 
 android {
     namespace = "com.markscene.app"
-    compileSdk = 35
+    compileSdk = 36
 
     // 기본값: Google Gemma-3n E2B INT4 LiteRT-LM 모델 (HuggingFace 라이선스 수락 + 사용자 토큰 필요).
     // gradle property 또는 환경 변수로 다른 MediaPipe 호환 .task/.litertlm URL을 주입할 수 있다.
@@ -33,7 +33,7 @@ android {
     defaultConfig {
         applicationId = "com.markscene.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = libs.versions.projectVersionCode.get().toInt()
         versionName = libs.versions.projectVersionName.get()
 
