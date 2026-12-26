@@ -1,6 +1,6 @@
 [versions]
-projectVersionName = "2.6.12"
-projectVersionCode = "272"
+projectVersionName = "2.6.13"
+projectVersionCode = "273"
 agp = "8.10.1"
 kotlin = "2.0.20"
 kotlinxSerialization = "1.7.1"
