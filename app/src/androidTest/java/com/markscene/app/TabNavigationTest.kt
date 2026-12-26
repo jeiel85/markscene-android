@@ -4,7 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -18,6 +21,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.markscene.app.data.settings.UserPreferences
 import com.markscene.app.ui.util.SocialShareHelper
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -25,16 +30,20 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /** 하단 '오늘' 탭이 어떤 화면에서든 홈으로 돌아가는지 확인한다. */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class TabNavigationTest {
 
     @get:Rule
-    val compose = createEmptyComposeRule()
+    // 기본(Unconfined) 디스패처는 IO 작업 뒤의 코드를 IO 스레드에서 그대로 이어 실행한다.
+    // 실제 앱처럼 메인 스레드에서 화면을 옮기도록 StandardTestDispatcher 를 쓴다.
+    val compose = createEmptyComposeRule(StandardTestDispatcher())
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val homeTitle = context.getString(R.string.today_title)
-    private val todayTab = isSelectable() and hasText(context.getString(R.string.nav_today))
+    // 검색 화면의 '오늘' 필터 칩과 섞이지 않게 탭 역할로 고른다.
+    private val todayTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and
+        hasText(context.getString(R.string.nav_today))
 
     @Before
     fun skipOnboarding() {
