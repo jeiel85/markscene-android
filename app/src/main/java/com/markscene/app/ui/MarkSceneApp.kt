@@ -445,6 +445,9 @@ fun MarkSceneApp(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     fun navigateToTopLevel(route: String) {
+        // 홈은 항상 스택 맨 아래에 있으므로 그 위를 걷어 내기만 한다. navigate + restoreState 로 가면
+        // 방금 걷어 낸 화면(검색, 저장이 끝난 작성 화면)이 홈의 저장 상태로 복원되어 홈으로 돌아가지 못한다.
+        if (route == TODAY_ROUTE && navController.popBackStack(TODAY_ROUTE, inclusive = false, saveState = true)) return
         navController.navigate(route) {
             popUpTo(TODAY_ROUTE) { saveState = true }
             launchSingleTop = true
@@ -589,8 +592,8 @@ fun MarkSceneApp(
                         records = allRecords,
                         onCapturePhoto = { navController.navigate("$CREATE_RECORD_ROUTE/$SOURCE_CAPTURE") },
                         onImportPhoto = { navController.navigate("$CREATE_RECORD_ROUTE/$SOURCE_IMPORT") },
-                        onOpenSearch = { navController.navigate(SEARCH_ROUTE) },
-                        onOpenSettings = { navController.navigate(SETTINGS_ROUTE) },
+                        onOpenSearch = { navigateToTopLevel(SEARCH_ROUTE) },
+                        onOpenSettings = { navigateToTopLevel(SETTINGS_ROUTE) },
                         onOpenDetail = { recordId -> navController.navigate("$DETAIL_ROUTE/$recordId") }
                     )
                 }
@@ -626,7 +629,11 @@ fun MarkSceneApp(
                                     }
                                 }.isSuccess
                             }
-                            if (saved && currentCoroutineContext().isActive) navigateToTopLevel(SEARCH_ROUTE)
+                            if (saved && currentCoroutineContext().isActive) {
+                                // 작성 화면을 먼저 닫아, 저장이 끝난 입력이 탭 상태로 남지 않게 한다.
+                                navController.popBackStack()
+                                navigateToTopLevel(SEARCH_ROUTE)
+                            }
                             saved
                         },
                         onLearnTagCorrection = { original, corrected ->

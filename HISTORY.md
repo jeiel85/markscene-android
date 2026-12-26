@@ -1,5 +1,13 @@
 # HISTORY.md
 
+## 2026-12-26 — 태블릿 확인에서 나온 결함 수정 + v2.6.13 릴리스 준비
+
+- 날짜: 2026-12-26
+- 작업: v2.6.12를 태블릿에서 돌려 찾은 결함 3건 수정. '오늘' 탭이 홈의 저장 상태로 직전 화면(검색, 저장이 끝난 작성 화면)을 복원하던 것, 홈·다시 보기 카드가 `file://` URI를 파일 경로로 읽어 사진이 비던 것.
+- 변경 파일: `ui/MarkSceneApp.kt`, `ui/component/SceneCard.kt`, `ui/screen/RecallScreen.kt`, `androidTest/.../TabNavigationTest.kt`(신규), `app/build.gradle.kts`(계측 테스트용 `uiautomator`).
+- 검증: 결함은 태블릿에서 재현. 수정은 PR의 GitHub Actions(에뮬레이터 포함)로 확인.
+- 후속 작업: 사진을 읽지 못해도 작성 화면이 "분석이 완료되었습니다"로 표시되는 것(#28).
+
 ## 2026-12-26 — 완성도 점검 결함 수정 + v2.6.12 릴리스 준비
 
 - 날짜: 2026-12-26

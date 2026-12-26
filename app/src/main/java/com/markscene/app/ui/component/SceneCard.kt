@@ -35,7 +35,6 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.markscene.app.R
 import com.markscene.app.core.model.PhotoRecord
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -72,7 +71,7 @@ fun SceneCard(
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
-                    .data(File(record.imageUri))
+                    .data(record.imageUri)
                     .crossfade(true)
                     .build(),
                 contentDescription = displayTitle,

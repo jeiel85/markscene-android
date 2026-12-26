@@ -38,7 +38,7 @@ fun RecallScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Recall Box",
+                        text = stringResource(R.string.nav_recall),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
