@@ -12,7 +12,7 @@
 | 항목 | 값 |
 | --- | --- |
 | 앱 이름 | MarkScene |
-| 최신 문서 기준 | v3.0.0 (준비 중, 배포된 최신은 v2.6.13) |
+| 최신 문서 기준 | v3.0.0 |
 | Android Application ID | `com.markscene.app` |
 | 루트 패키지 | `com.markscene.app` |
 | 저장소 | <https://github.com/jeiel85/markscene-android> |
