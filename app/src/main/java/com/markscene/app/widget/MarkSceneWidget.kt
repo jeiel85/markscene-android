@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,23 +41,34 @@ import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** 홈 화면 위젯. 지난 해 오늘의 사진을, 없으면 가장 최근 사진을 보여 준다. */
 class DiaryWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as MarkSceneApplication
+        val today = LocalDate.now()
+        val chosen = app.repository.pages(flowOf(today)).map { choose(it, today) }
         // 일기를 잠가 두었으면 홈 화면에도 사진을 내놓지 않는다.
-        val page = if (app.settings.state.value.lock) null else choose(app)
-        val photo = page?.cover?.let { withContext(Dispatchers.IO) { app.repository.store.load(it.file, 720) } }
-        provideContent { Content(context, page, photo) }
+        val firstPage = if (app.settings.state.value.lock) null else chosen.first()
+        val firstPhoto = load(app, firstPage)
+        // 위젯은 한번 켜지면 한동안 살아 있고, 그동안은 갱신을 불러도 이 위가 다시 돌지 않는다.
+        // 잠금과 사진을 안에서 지켜보지 않으면 잠근 뒤에도 사진이 홈 화면에 남는다.
+        provideContent {
+            val settings by app.settings.state.collectAsState()
+            val latest by chosen.collectAsState(firstPage)
+            val page = latest.takeUnless { settings.lock }
+            val photo by produceState(firstPhoto, page?.cover?.file) { value = load(app, page) }
+            Content(context, page, photo.takeIf { page != null })
+        }
     }
 
-    private suspend fun choose(app: MarkSceneApplication): DayPage? {
-        val today = LocalDate.now()
-        val pages = app.repository.pages(flowOf(today)).first()
-        return Diary.sameDayBefore(pages, today).firstOrNull() ?: pages.lastOrNull { it.photos.isNotEmpty() }
-    }
+    private suspend fun load(app: MarkSceneApplication, page: DayPage?): Bitmap? =
+        page?.cover?.let { withContext(Dispatchers.IO) { app.repository.store.load(it.file, 720) } }
+
+    private fun choose(pages: List<DayPage>, today: LocalDate): DayPage? =
+        Diary.sameDayBefore(pages, today).firstOrNull() ?: pages.lastOrNull { it.photos.isNotEmpty() }
 
     @Composable
     private fun Content(context: Context, page: DayPage?, photo: Bitmap?) {
