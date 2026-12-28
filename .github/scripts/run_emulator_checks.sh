@@ -47,5 +47,19 @@ if ! grep -q '^OK (' <<<"$instrument_output"; then
   echo "Instrumentation tests did not pass"
   exit 1
 fi
+
+# 릴리스 빌드(R8)를 켜서 몇 초 뒤에도 살아 있는지, 첫 화면이 어떤지 본다.
+mkdir -p device-out
+adb uninstall com.markscene.app.test >/dev/null || true
+adb uninstall com.markscene.app >/dev/null || true
+retry_adb_install app/build/outputs/apk/release/app-release.apk
+adb logcat -c
 adb shell am start -W -n com.markscene.app/.MainActivity
-adb shell pidof com.markscene.app
+sleep 8
+adb exec-out screencap -p > device-out/release-first-screen.png
+adb logcat -d > device-out/logcat.txt
+if ! adb shell pidof com.markscene.app; then
+  grep -A40 'FATAL EXCEPTION' device-out/logcat.txt || true
+  echo "Release build did not stay alive"
+  exit 1
+fi

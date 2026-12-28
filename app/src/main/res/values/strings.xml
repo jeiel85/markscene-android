@@ -1,266 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MarkScene</string>
-    <string name="app_slogan">당신의 시각적 기억을 기록하세요</string>
-
-    <!-- General -->
-    <string name="back">뒤로 가기</string>
-    <string name="close">닫기</string>
-    <string name="save">저장</string>
-    <string name="delete">삭제</string>
-    <string name="cancel">취소</string>
-    <string name="confirm">확인</string>
+    <string name="app_name" translatable="false">MarkScene</string>
+    <string name="locale_tag">ko</string>
+    <string name="pattern_day">M월 d일</string>
+    <string name="pattern_long">yyyy년 M월 d일 EEEE</string>
+    <string name="pattern_month">M월</string>
+    <string name="tab_diary">일기</string>
+    <string name="tab_months">달력</string>
+    <string name="tab_search">찾기</string>
     <string name="settings">설정</string>
-    <string name="search">검색</string>
-    <string name="loading">처리 중...</string>
-    <string name="error">오류가 발생했습니다.</string>
-
-    <!-- Home Screen -->
-    <string name="home_new_record">새로운 기록</string>
-    <string name="home_capture">촬영하기</string>
-    <string name="home_import">가져오기</string>
-    <string name="home_space_status">공간별 현황</string>
-    <string name="home_search_placeholder">기록 검색하기...</string>
-    <string name="home_tip_title">Tips</string>
-    <string name="home_tip_desc">사진을 찍으면 AI가 자동으로 태그를 제안합니다. 공간별로 분류하면 나중에 더 찾기 쉬워요.</string>
-    <string name="home_records_count">%1$d개의 기록</string>
-
-    <!-- List / Search Screen -->
-    <string name="list_title">나의 기록</string>
-    <string name="list_search_placeholder">태그, 제목, 메모, 텍스트 검색...</string>
-    <string name="list_no_results">결과가 없습니다.</string>
-    <string name="list_all_spaces">전체</string>
-    <string name="list_untitled">제목 없는 기록</string>
-
-    <!-- Empty State -->
-    <string name="empty_state_title">첫 번째 기록을 남겨보세요</string>
-    <string name="empty_state_description">사진을 찍거나 가져오면 AI가 자동으로 태그를 만들어드립니다. 나중에 쉽게 검색할 수 있어요.</string>
-    <string name="empty_state_capture">지금 촬영하기</string>
-    <string name="empty_state_import">사진 가져오기</string>
-    <string name="empty_state_search_title">검색 결과가 없습니다</string>
-    <string name="empty_state_search_desc">다른 키워드로 검색해 보세요</string>
-
-    <!-- Onboarding -->
-    <string name="onboarding_skip">건너뛰기</string>
-    <string name="onboarding_next">다음</string>
-    <string name="onboarding_start">시작하기</string>
-    <string name="onboarding_title_1">시각적 메모</string>
-    <string name="onboarding_desc_1">사진으로 물건과 장면을 기록하세요. MarkScene이 자동으로 정리해 드립니다.</string>
-    <string name="onboarding_title_2">스마트 태깅</string>
-    <string name="onboarding_desc_2">AI가 사진 속 물체를 자동으로 인식하고 태그를 제안합니다. 수정도 자유롭게!</string>
-    <string name="onboarding_title_3">오프라인 우선</string>
-    <string name="onboarding_desc_3">인터넷 없이도 핵심 기능이 동작합니다. 외부 AI API Key 없이 바로 시작하세요.</string>
-    <string name="onboarding_title_4">모델은 선택 다운로드</string>
-    <string name="onboarding_desc_4">앱 설치 파일에는 큰 로컬 AI 모델을 넣지 않습니다. 고급 사진 분석이 필요할 때 WiFi에서 권장 모델을 다운로드하세요.</string>
-    <string name="onboarding_title_5">빠른 검색</string>
-    <string name="onboarding_desc_5">태그, 제목, 메모, 심지어 사진 속 텍스트까지 검색할 수 있습니다.</string>
-    <string name="onboarding_model_settings">모델 다운로드 안내 보기</string>
-
-    <!-- Create Screen -->
-    <string name="create_title">새 메모 기록</string>
-    <string name="create_analyzing">AI가 태그와 텍스트를 분석 중입니다...</string>
-    <string name="create_analysis_done">분석이 완료되었습니다.</string>
-    <string name="create_field_space">공간 선택</string>
-    <string name="create_field_title">제목</string>
-    <string name="create_field_memo">메모</string>
-    <string name="create_field_tags">태그</string>
-    <string name="create_tag_placeholder">태그 직접 입력 후 추가</string>
-    <string name="create_image_area">사진 선택 또는 촬영 영역</string>
-    <string name="create_camera_permission">카메라 권한이 필요합니다.</string>
-    <string name="create_save_failed">이미지 처리 실패</string>
-
-    <!-- Detail Screen -->
-    <string name="detail_ai_insights">로컬 AI 분석</string>
-    <string name="detail_scene_summary">장면 요약</string>
-    <string name="detail_suggested_tags">추천 태그</string>
-    <string name="detail_apply_tags">태그 적용하기</string>
-    <string name="detail_run_advanced">고급 AI 분석 실행하기</string>
-    <string name="detail_run_local_vlm">로컬 AI로 자세히 분석하기</string>
-    <string name="detail_ai_unavailable">설정에서 로컬 AI 모델을 다운로드하면 고급 분석을 사용할 수 있습니다.</string>
-    <string name="detail_location_history">위치 히스토리</string>
-    <string name="detail_unassigned_space">미지정 공간</string>
-    <string name="detail_ai_consent_title">AI 고급 분석 안내</string>
-    <string name="detail_ai_consent_desc">이 사진은 기기 안의 로컬 AI 모델로 분석됩니다. 외부 서버로 전송되지 않지만, 분석에는 시간이 걸리고 결과는 수정 가능한 제안입니다.</string>
-    <string name="detail_local_vlm_consent_desc">이 사진은 기기 안의 로컬 AI 모델로 분석됩니다. 외부 서버로 전송되지 않지만, 분석에는 시간이 걸리고 결과는 수정 가능한 제안입니다.</string>
-    <string name="detail_ai_start">분석 시작</string>
-
-    <!-- Space Timeline & Compare -->
-    <string name="space_history">공간 히스토리</string>
-    <string name="space_empty">이 공간에 아직 기록이 없습니다.</string>
-    <string name="space_compare_selected">2개의 기록이 선택됨</string>
-    <string name="space_compare_now">지금 비교하기</string>
-    <string name="compare_title">변화 비교하기</string>
-    <string name="compare_suffix">의 변화</string>
-
-    <!-- Settings Screen -->
-    <string name="settings_ai_engine">AI 엔진 설정</string>
-    <string name="settings_local_vlm_title">로컬 고급 AI 모델</string>
-    <string name="settings_local_vlm_desc">MediaPipe 호환 온디바이스 VLM 모델을 다운로드하면 사진을 외부 전송 없이 자세히 분석합니다.</string>
-    <string name="settings_local_vlm_ready">%1$s 사용 가능</string>
-    <string name="settings_local_vlm_download">모델 다운로드</string>
-    <string name="settings_local_vlm_redownload">다시 다운로드</string>
-    <string name="settings_local_vlm_downloading">로컬 AI 모델을 다운로드하는 중입니다. 큰 파일이라 시간이 걸릴 수 있습니다.</string>
-    <string name="settings_local_vlm_downloading_short">다운로드 중</string>
-    <string name="settings_local_vlm_downloaded">로컬 AI 모델을 다운로드했습니다: %1$s</string>
-    <string name="settings_local_vlm_deleted">로컬 AI 모델을 삭제했습니다.</string>
-    <string name="settings_local_vlm_failed">로컬 AI 모델 준비 실패: %1$s</string>
-    <string name="settings_local_vlm_progress">다운로드 중: %1$d%% (%2$s / %3$s)</string>
-    <string name="settings_local_vlm_progress_unknown">다운로드 중: %1$s</string>
-    <string name="settings_local_vlm_model_info">모델: %1$s · 약 %2$dMB · WiFi 권장</string>
-    <string name="settings_model_catalog_title">모델 카탈로그</string>
-    <string name="settings_model_catalog_desc">사진 분석에 바로 쓸 수 있는 모델부터 보여줍니다. 호환성이 확인된 모델만 다운로드 버튼을 제공합니다.</string>
-    <string name="settings_model_catalog_recommended_title">사진 분석 권장 모델</string>
-    <string name="settings_model_catalog_recommended_desc">장면 요약, 비주얼 Q&amp;A, 추천 태그에 사용하는 기본 로컬 VLM입니다.</string>
-    <string name="settings_model_catalog_recommended_meta">%1$s · 약 %2$dMB · WiFi 권장</string>
-    <string name="settings_model_catalog_light_title">가벼운 텍스트 모델</string>
-    <string name="settings_model_catalog_light_desc">메모 정리와 태그 문장 보정에 쓸 수 있는 작은 모델 후보입니다. 사진 입력 호환성 확인 후 제공합니다.</string>
-    <string name="settings_model_catalog_light_meta">사진 분석용이 아니므로 고급 분석 기본 모델로는 아직 사용하지 않습니다.</string>
-    <string name="settings_model_catalog_custom_title">직접 모델 가져오기</string>
-    <string name="settings_model_catalog_custom_desc">MediaPipe 호환 .task 또는 .litertlm 모델을 추가하는 경로입니다.</string>
-    <string name="settings_model_catalog_custom_meta">라이선스, 파일 형식, 이미지 입력 지원 검증 후 활성화합니다.</string>
-    <string name="settings_model_catalog_badge_recommended">권장</string>
-    <string name="settings_model_catalog_badge_planned">준비 중</string>
-    <string name="settings_model_catalog_badge_review">검토 필요</string>
-    <string name="settings_model_catalog_download_recommended">권장 모델 받기</string>
-    <string name="settings_model_catalog_coming_soon">준비 중</string>
-    <string name="settings_model_catalog_compatibility_check">호환성 확인 필요</string>
-    <string name="settings_model_catalog_delete_current">현재 모델 삭제</string>
-    <string name="settings_local_vlm_license_required">이 모델은 HuggingFace에서 라이선스 수락과 read 토큰이 필요합니다.</string>
-    <string name="settings_local_vlm_setup_intro">앱 밖에서 필요한 절차를 아래 순서대로 끝내면, 이후에는 설정에서 한 번만 다운로드하면 됩니다.</string>
-    <string name="settings_local_vlm_setup_step_license">모델 페이지에서 라이선스를 수락합니다.</string>
-    <string name="settings_local_vlm_setup_step_token">HuggingFace token 페이지에서 read 권한 토큰을 만듭니다.</string>
-    <string name="settings_local_vlm_setup_step_download">토큰을 저장한 뒤 모델 다운로드를 누릅니다.</string>
-    <string name="settings_local_vlm_open_license">라이선스 페이지 열기</string>
-    <string name="settings_local_vlm_open_token_page">토큰 만들기</string>
-    <string name="settings_local_vlm_hf_label">HuggingFace 토큰 (hf_…)</string>
-    <string name="settings_local_vlm_hf_placeholder">read 권한 토큰을 입력하세요</string>
-    <string name="settings_local_vlm_hf_help">huggingface.co/settings/tokens 에서 read 토큰을 만들고, 모델 페이지에서 라이선스를 수락하세요. 토큰은 기기 내부에 암호화 저장됩니다.</string>
-    <string name="settings_local_vlm_hf_saved">HuggingFace 토큰이 안전하게 저장되었습니다.</string>
-    <string name="settings_local_vlm_hf_deleted">HuggingFace 토큰을 삭제했습니다.</string>
-    <string name="settings_local_vlm_hf_missing">먼저 HuggingFace 토큰을 저장해주세요.</string>
-    <string name="settings_local_vlm_device_warning">모델 추론에는 약 4GB의 RAM이 필요합니다. 일부 기기에서는 동작하지 않을 수 있습니다.</string>
-    <string name="settings_local_vlm_status_ready">로컬 AI 모델 준비됨</string>
-    <string name="settings_local_vlm_status_required">로컬 AI 모델 필요</string>
-    
-    <string name="settings_tag_dictionary">태그 학습 사전</string>
-    <string name="settings_tag_dictionary_desc">사용자가 교정한 태그 습관을 기억하고 있습니다.</string>
-    
-    <string name="settings_data_backup">데이터 및 백업</string>
-    <string name="settings_export_zip">통합 백업 (ZIP)</string>
-    <string name="settings_export_zip_desc">모든 기록과 사진을 ZIP 파일로 보관</string>
-    <string name="settings_export_md">Markdown 추출</string>
-    <string name="settings_export_md_desc">문서 도구 활용을 위한 MD 파일 생성</string>
-    <string name="settings_export_csv">CSV 추출</string>
-    <string name="settings_export_csv_desc">엑셀 등에서 활용 가능한 데이터 추출</string>
-    <string name="settings_import">데이터 가져오기</string>
-    <string name="settings_import_desc">백업된 ZIP 파일로부터 기록 복구</string>
-    
-    <string name="settings_security">보안 및 개인정보</string>
-    <string name="settings_lock">생체 인식 잠금</string>
-    <string name="settings_lock_desc">앱 실행 시 지문 또는 얼굴 인식 사용</string>
-    <string name="settings_privacy_policy">개인정보 처리방침</string>
-    <string name="settings_privacy_policy_desc">데이터 관리 및 보안 정책 확인</string>
-    <string name="settings_local_first_notice">MarkScene은 로컬 우선으로 동작합니다. 기본 태깅, OCR, 고급 AI 분석은 기기 안에서 처리되며, 외부 AI 분석용 API Key 입력은 제공하지 않습니다.</string>
-
-    <!-- Appearance Settings -->
-    <string name="settings_appearance">화면 테마</string>
-    <string name="settings_dynamic_colors">Material You (동적 색상)</string>
-    <string name="settings_dynamic_colors_desc">배경화면 색상에 맞춰 앱 테마를 자동으로 변경 (Android 12+)</string>
-    <string name="settings_true_black">OLED True Black</string>
-    <string name="settings_true_black_desc">다크 모드에서 순수한 검은색을 사용해 배터리 절약</string>
-    <string name="settings_restart_onboarding">온보딩 다시 보기</string>
-    <string name="settings_restart_onboarding_desc">앱 사용 가이드를 다시 확인합니다</string>
-
-    <!-- Security -->
-    <string name="lock_title">앱이 잠겨 있습니다</string>
-    <string name="lock_unlock">인증하여 해제</string>
-    <string name="auth_failed">인증 실패: %1$s</string>
-    <string name="biometric_not_available">이 기기는 생체 인식을 지원하지 않습니다.</string>
-    <string name="settings_auto_lock">백그라운드 전환 시 자동 잠금</string>
-    <string name="settings_auto_lock_desc">앱이 백그라운드로 전환되면 재진입 시 생체 인증 요구</string>
-    
-    <!-- Backup/Restore Results -->
-    <string name="backup_done">기록 %1$d개를 백업했습니다.</string>
-    <string name="backup_missing_images">사진 파일을 찾지 못한 기록 %1$d개는 사진 없이 담겼습니다.</string>
-    <string name="restore_skipped_without_image">백업에 사진이 없는 기록 %1$d개는 건너뛰었습니다.</string>
-    <string name="backup_failed">백업 실패: %1$s</string>
-    <string name="restore_success">%1$d개의 기록을 복구했습니다.</string>
-    <string name="restore_failed">복구 실패: %1$s</string>
-    <string name="export_csv_success">CSV 내보내기가 완료되었습니다.</string>
-    <string name="export_md_success">Markdown 내보내기가 완료되었습니다.</string>
-
-    <!-- Widget -->
-    <string name="widget_description">MarkScene 빠른 기록 위젯</string>
-
-    <!-- Today Screen / Scene Timeline -->
-    <string name="today_title">오늘의 장면</string>
-    <string name="today_empty_title">아직 오늘 남긴 장면이 없습니다</string>
-    <string name="today_empty_description">사진을 찍거나 가져와서 첫 번째 기억을 남겨보세요.</string>
-    <string name="today_date_today">오늘</string>
-    <string name="today_date_yesterday">어제</string>
-    <string name="today_record_count">%1$d개의 장면</string>
-    <string name="scene_card_untitled">제목 없는 장면</string>
-    <string name="scene_card_more_tags">+%1$d</string>
-
-    <!-- Bottom Navigation -->
-    <string name="nav_today">오늘</string>
-    <string name="nav_search">검색</string>
-    <string name="nav_recall">다시 보기</string>
-    <string name="nav_settings">설정</string>
-
-    <!-- FAB -->
-    <string name="fab_capture">촬영</string>
-    <string name="fab_import">가져오기</string>
-
-    <!-- Swipe Actions -->
-    <string name="swipe_delete_title">기록 삭제</string>
-    <string name="swipe_delete_message">\'%1$s\'을(를) 삭제하시겠습니까?</string>
-    <string name="list_filter_today">오늘</string>
-    <string name="list_filter_this_week">이번 주</string>
-    <string name="bulk_delete_message">선택한 기록 %1$d개를 삭제하시겠습니까?</string>
-    <string name="delete_irreversible_notice">사진과 메모가 함께 지워지며 되돌릴 수 없습니다.</string>
-
-    <!-- Privacy Dashboard -->
-    <string name="settings_privacy_dashboard">개인정보 대시보드</string>
-    <string name="settings_privacy_dashboard_desc">로컬 처리 현황과 보안 설정을 한눈에 확인</string>
-    <string name="privacy_dashboard_title">개인정보 대시보드</string>
-
-    <!-- Screenshot Block -->
-    <string name="settings_screenshot_block">앱 전체 스크린샷 차단</string>
-    <string name="settings_screenshot_block_desc">민감한 기록 보호를 위해 앱 화면 캡처/녹화를 시스템 레벨에서 차단합니다 (FLAG_SECURE)</string>
-    <string name="settings_screenshot_block_on">스크린샷 차단이 활성화되었습니다. 앱 전체에 적용됩니다.</string>
-    <string name="settings_screenshot_block_off">스크린샷 차단이 비활성화되었습니다.</string>
-
-    <!-- Local Processing Badge -->
-    <string name="badge_local_processing">로컬 처리</string>
-    <string name="badge_local_processing_desc">태깅과 OCR이 이 기기에서만 처리됩니다</string>
-
-    <!-- Camera Permission Rationale -->
-    <string name="camera_rationale_title">카메라 권한이 필요합니다</string>
-    <string name="camera_rationale_message">사진 촬영을 위해 카메라 권한이 필요합니다. 사진은 기기 내부에만 저장되며, 사용자가 명시적으로 분석을 요청하기 전까지는 외부로 전송되지 않습니다.</string>
-    <string name="camera_rationale_continue">권한 요청 계속</string>
-    <string name="camera_rationale_cancel">나중에</string>
-    <string name="create_camera_unavailable">카메라를 시작하지 못했습니다. 다른 앱이 카메라를 쓰고 있는지 확인하거나 사진 가져오기를 이용해 주세요.</string>
-
-    <!-- 홈 화면 위젯 -->
-    <string name="widget_record_count">기록 %1$d개</string>
-
-    <!-- 오디오 메모 -->
-    <string name="create_audio_attached">오디오 메모가 첨부되었습니다.</string>
-    <string name="create_audio_notice">선택한 오디오 파일은 저장할 때 앱 안으로 복사되어 이 기록에만 연결됩니다. 외부 서버로 전송되지 않습니다.</string>
-    <string name="create_audio_copy_failed">오디오 메모를 복사하지 못했습니다. 다른 파일을 고르거나 오디오 메모를 빼고 저장해 주세요.</string>
-
-    <!-- 사진 자르기 -->
-    <string name="create_crop">정사각형으로 자르기</string>
-    <string name="create_crop_done">사진을 정사각형으로 잘랐습니다.</string>
-    <string name="create_crop_failed">사진을 자르지 못했습니다.</string>
-
-    <!-- 기록 공유 -->
-    <string name="detail_share">공유하기</string>
-    <string name="detail_share_failed">공유할 이미지를 만들지 못했습니다. 사진 파일을 확인해 주세요.</string>
-
-    <!-- 다른 앱에서 공유받기 -->
-    <string name="share_receive_empty">공유받은 내용에 사진이나 텍스트가 없어 기록을 만들 수 없습니다.</string>
-    <string name="share_receive_unsupported">지원하지 않는 형식입니다. 사진 또는 텍스트를 공유해 주세요.</string>
-    <string name="share_receive_text_truncated">공유받은 텍스트가 길어 앞부분 %1$d자만 메모에 넣었습니다.</string>
-    <string name="share_receive_text_pick_photo">공유받은 텍스트를 넣었습니다. 기록으로 저장하려면 사진을 선택해 주세요.</string>
+    <string name="add">사진 넣기</string>
+    <string name="pick">사진 고르기</string>
+    <string name="take">사진 찍기</string>
+    <string name="close">닫기</string>
+    <string name="more">더 보기</string>
+    <string name="cancel">취소</string>
+    <string name="retry">다시 하기</string>
+    <string name="empty_today">오늘 사진 넣기</string>
+    <string name="empty_day">사진 넣기</string>
+    <string name="note_hint">이날의 글</string>
+    <string name="share_page">지면 공유</string>
+    <string name="same_day">지난 해 이날</string>
+    <string name="photo_on">%1$s 사진</string>
+    <string name="photo_missing">사진 파일이 없습니다</string>
+    <string name="day_with_photos">%1$s, 사진 %2$d장</string>
+    <string name="caption_hint">사진에 붙일 글</string>
+    <string name="place_hint">장소</string>
+    <string name="tag_hint">태그 넣기</string>
+    <string name="remove_tag">%1$s 태그 빼기</string>
+    <string name="words_in_photo">사진 속 글자</string>
+    <string name="voice_play">오디오 메모 듣기</string>
+    <string name="voice_stop">멈추기</string>
+    <string name="make_cover">대표 사진으로</string>
+    <string name="move_day">날짜 옮기기</string>
+    <string name="share_photo">사진 공유</string>
+    <string name="delete_photo">지우기</string>
+    <string name="delete_title">이 사진을 지울까요?</string>
+    <string name="delete_text">일기에 붙인 사진과 글이 지워지고 되돌릴 수 없습니다. 갤러리의 원본은 그대로 있습니다.</string>
+    <string name="search_hint">무엇을 찾나요</string>
+    <string name="search_clear">지우고 다시 찾기</string>
+    <string name="search_none">맞는 사진이나 글이 없습니다.</string>
+    <string name="search_empty_diary">글, 장소, 태그, 사진 속 글자로 찾습니다.</string>
+    <string name="added_days">사진 %1$d장을 %2$d일에 나누어 넣었습니다</string>
+    <string name="added_some">사진 %1$d장을 넣었습니다. %2$d장은 읽지 못했습니다</string>
+    <string name="add_failed">사진을 읽지 못했습니다</string>
+    <string name="no_camera">카메라 앱이 없습니다</string>
+    <string name="no_app">열 수 있는 앱이 없습니다</string>
+    <string name="share_failed">공유하지 못했습니다</string>
+    <string name="share_nothing">일기에 넣을 사진이나 글이 없습니다</string>
+    <string name="moved_old">예전 기록 %1$d개를 일기로 옮겼습니다</string>
+    <string name="moved_old_failed">예전 기록을 옮기지 못했습니다. 기록은 그대로 있습니다</string>
+    <string name="lock">일기 잠그기</string>
+    <string name="lock_about">앱을 나가면 잠급니다. 지문·얼굴이나 화면 잠금으로 엽니다.</string>
+    <string name="lock_unavailable">먼저 휴대폰의 화면 잠금을 설정해 주세요</string>
+    <string name="lock_prompt">일기를 열려면 본인 확인이 필요합니다</string>
+    <string name="lock_failed">확인하지 못했습니다</string>
+    <string name="unlock">일기 열기</string>
+    <string name="hide_screen">화면 캡처 막기</string>
+    <string name="hide_screen_about">캡처와 화면 녹화에 일기가 나오지 않습니다.</string>
+    <string name="backup">백업 파일 만들기</string>
+    <string name="backup_never">아직 백업한 적이 없습니다. 휴대폰을 바꾸면 일기가 사라집니다.</string>
+    <string name="backup_last">마지막 백업 %1$s</string>
+    <string name="backup_done">사진 %1$d장을 백업했습니다</string>
+    <string name="backup_failed">백업하지 못했습니다</string>
+    <string name="restore">백업에서 되돌리기</string>
+    <string name="restore_about">지금 일기에 더합니다. 이미 있는 사진은 그대로 둡니다.</string>
+    <string name="restore_done">사진 %1$d장을 되돌렸습니다</string>
+    <string name="restore_failed">MarkScene 백업 파일이 아니거나 읽을 수 없습니다</string>
+    <string name="privacy">개인정보 처리방침</string>
+    <string name="privacy_about">이 앱에는 인터넷 권한이 없습니다. 일기는 이 기기에만 있습니다.</string>
+    <string name="widget_description">지난 해 오늘이나 최근의 사진</string>
 </resources>
