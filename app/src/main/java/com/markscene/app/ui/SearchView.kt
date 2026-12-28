@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,6 +59,7 @@ fun SearchView(
     modifier: Modifier = Modifier
 ) {
     val sheet = LocalSheet.current
+    val focus = LocalFocusManager.current
     // 지울 때마다 칸을 새것으로 바꾼다. 치는 동안에는 칸이 바깥 값을 따르지 않기 때문이다.
     var round by rememberSaveable { mutableIntStateOf(0) }
     val frequent = remember(pages) { Search.frequent(pages) }
@@ -85,7 +87,11 @@ fun SearchView(
                 for (word in frequent) {
                     Text(
                         word,
-                        Modifier.clickable(role = Role.Button) { onQuery(word) }.padding(vertical = 13.dp),
+                        Modifier.clickable(role = Role.Button) {
+                            // 커서가 칸에 있으면 칸이 바깥 값을 따르지 않는다. 자판도 내려 결과를 보인다.
+                            focus.clearFocus()
+                            onQuery(word)
+                        }.padding(vertical = 13.dp),
                         style = Type.title, color = sheet.ink
                     )
                 }

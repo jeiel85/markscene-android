@@ -31,62 +31,34 @@ CI System: GitHub Actions
 
 ### MarkScene 프로젝트 고유 정책 요약
 
-이 저장소는 **사진을 검색 가능한 비주얼 메모로 바꾸는 Android 앱**을 개발합니다. 기본 경험은 로컬 우선으로 동작하며, API Key 없이도 사진 기록, 자동 태그 초안, 태그 수정, 로컬 검색이 가능해야 합니다.
+이 저장소는 **사진 일기 Android 앱**을 개발합니다. 사진을 고르면 찍은 날의 지면에 들어가고 하루가 한 지면이 됩니다. 모든 것이 기기 안에서 이루어집니다.
 
 비협상 원칙:
 
 - Android `applicationId`와 루트 패키지는 기본적으로 `com.markscene.app`을 사용합니다.
-- 앱은 API Key 없이 기본 기능과 로컬 고급 AI 분석이 동작해야 합니다.
-- 고급 AI 분석은 앱에서 다운로드한 로컬 LLM/VLM 모델만 사용합니다.
-- AI 분석은 사용자가 명시적으로 실행한 경우에만 수행합니다.
-- 기본 사진 가져오기는 Android Photo Picker를 우선합니다.
-- `MANAGE_EXTERNAL_STORAGE`를 추가하지 않습니다.
-- 광범위한 사진/동영상 권한을 추가하지 않습니다.
-- 사용자의 전체 갤러리를 스캔하지 않습니다.
+- 앱에 인터넷 권한을 넣지 않습니다. 라이브러리가 넣는 것도 뺍니다.
+- 내려받는 대형 AI 모델과 외부 AI를 넣지 않습니다(2026-12-28 사용자 결정, D007). 기기 안 인식은 태그와 사진 속 글자까지입니다.
+- 사진 가져오기는 Android Photo Picker를 씁니다. `MANAGE_EXTERNAL_STORAGE`와 광범위한 사진/동영상 권한을 추가하지 않고, 전체 갤러리를 스캔하지 않습니다.
 - 로그인, 계정, 클라우드 동기화, 광고, 분석 SDK, crash reporting SDK는 명시 승인 전까지 추가하지 않습니다.
-- 개발자 소유 기본 API Key나 외부 AI 분석용 API Key 입력 경로를 앱에 넣지 않습니다.
-- 라이선스가 필요한 모델 다운로드용 read token은 기기 내부에만 암호화 저장합니다.
-- 모델 다운로드 토큰, 이미지 바이트, 프롬프트, AI 응답, 민감 데이터는 로그에 남기지 않습니다.
-- AI와 로컬 태그 결과는 확정 사실이 아니라 수정 가능한 제안으로 표시합니다.
-- 사용자 사진, 위치, 메모, 태그의 외부 전송 여부는 앱 안에서 명확히 고지해야 합니다.
+- 사진, 글, 인식 결과, 토큰, 파일 경로를 로그에 남기지 않습니다.
+- 인식 결과는 사용자가 고치거나 지울 수 있어야 하고, 실패했을 때 가짜 결과를 넣지 않습니다.
+- 사용자의 일기를 잃지 않는 것이 새 기능보다 먼저입니다.
 
-권장 기술 방향:
-
-- Kotlin
-- Jetpack Compose
-- Material 3
-- CameraX
-- Android Photo Picker
-- Room
-- DataStore
-- Coroutines / Flow
-- Coil
-- Android Keystore 기반 암호화 저장소
+기술: Kotlin, Jetpack Compose, Room, Coil, ML Kit(기기 안), Glance. 구조는 `docs/ARCHITECTURE.md`에 있습니다.
 
 필수 문서 읽기 순서:
 
 1. `AGENTS.md`
-2. `docs/AGENT_SPEC.md`
-3. `docs/PRODUCT_BRIEF.md`
-4. `docs/PRD.md`
-5. `docs/ARCHITECTURE.md`
+2. `docs/PRD.md`
+3. `docs/ARCHITECTURE.md`
+4. `docs/DATA_MODEL.md`
+5. `docs/DESIGN_SYSTEM.md`
 6. `docs/PRIVACY_AND_SECURITY.md`
-7. `docs/AI_PROVIDER_STRATEGY.md`
-8. `docs/LOCAL_TAGGING.md`
-9. `docs/UX_FLOW.md`
-10. `docs/DESIGN_SYSTEM.md`
-11. `docs/DATA_MODEL.md`
-12. `docs/ROADMAP.md`
-13. `.agent/tasks.md`
-14. `.agent/epic1_ui_ux.md`
-15. `.agent/epic2_core_ai.md`
-16. `.agent/epic3_perf_stab.md`
-17. `.agent/epic4_sec_priv.md`
-18. `.agent/epic5_market.md`
-19. `.agent/progress.md`
-20. `.agent/decisions.md`
-21. `HISTORY.md`
-22. `CHANGELOG.md`
+7. `.agent/tasks.md`
+8. `.agent/decisions.md`
+9. `CHANGELOG.md`
+
+`HISTORY.md`, `.agent/progress.md`, `.agent/epic*.md`, `docs/renew/`는 2.x의 기록입니다. 지난 일을 찾을 때만 봅니다.
 
 
 ---
@@ -770,64 +742,42 @@ gh release view vX.Y.Z
 
 이 섹션은 MarkScene 앱 구현 시 항상 적용합니다.
 
-### 30.1 기본 제품 경험
+### 30.1 화면
 
-- 첫 실행에서 외부 AI API Key 입력을 요구하지 않습니다.
-- 기본 플로우는 `사진 촬영/선택 → 로컬 태그 초안 → 태그 수정 → 로컬 저장 → 검색`입니다.
-- 외부 AI API Key가 없어도 사용자는 앱의 핵심 가치와 로컬 고급 분석을 경험할 수 있어야 합니다.
-- 고급 AI 분석은 설정 또는 분석 화면에서 선택적으로 안내합니다.
+- `docs/DESIGN_SYSTEM.md`를 따릅니다. 사진이 주인공이고, 앱의 색은 그날 사진에서 나옵니다.
+- 화면을 고치면 `ScreensTest`가 찍은 그림(CI 아티팩트 `screens`)을 직접 보고 판단합니다.
+- 새 문자열은 `values`(한국어)와 `values-en`에 함께 넣습니다.
 
 ### 30.2 권한 정책
 
-허용 기본 권한:
+앱이 직접 요구하는 권한은 없습니다. 아래 권한은 사전 승인 없이 넣지 않습니다.
 
 ```xml
+<uses-permission android:name="android.permission.INTERNET" />
 <uses-permission android:name="android.permission.CAMERA" />
-```
-
-금지 또는 사전 승인 필요 권한:
-
-```xml
 <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
 <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 ```
 
-위치 기능은 MVP 범위가 아니며, 추후 추가하더라도 사용자가 특정 기록에 위치를 추가할 때만 요청합니다.
+### 30.3 데이터
 
-### 30.3 로컬 태그 처리
+- `diary.db`의 표를 바꿀 때는 판을 올리고 마이그레이션과 시험을 함께 넣습니다. `fallbackToDestructiveMigration`을 쓰지 않습니다.
+- 옛 `markscene.db`는 옮긴 뒤에도 남겨 둡니다. 없애려면 먼저 사용자에게 묻습니다.
+- 백업 형식을 바꾸면 `format`을 올리고 이전 형식도 계속 읽습니다.
 
-- 초기 구현은 `MockLocalImageTagger`로 시작할 수 있습니다.
-- 실제 온디바이스 태깅은 ML Kit Image Labeling 또는 동등한 로컬 이미지 라벨링 계층으로 교체합니다.
-- 로컬 태그는 빠른 검색용 초안입니다.
-- 로컬 태그가 모든 물체, 정확한 개수, 세밀한 위치를 보장한다고 표현하지 않습니다.
+### 30.4 배포
 
-### 30.4 로컬 LLM/VLM 고급 AI 분석
-
-- 고급 분석은 로컬 MediaPipe 호환 LLM/VLM 모델이 준비된 경우에만 실행합니다.
-- Gemini, BYOK, 외부 AI provider fallback을 새로 추가하지 않습니다.
-- 설정에서는 로컬 모델 다운로드/삭제와 필요한 경우 모델 다운로드용 read token 저장/삭제만 제공합니다.
-- 분석 전에는 사진이 기기 안에서 처리되며 외부 AI 제공자에게 전송되지 않음을 안내합니다.
-- 로컬 모델 응답은 수정 가능한 제안으로만 표시합니다.
+- 태그 `v*`를 밀면 승인 단계 없이 GitHub 릴리스와 Play 비공개 테스트에 올라갑니다. 실기기에서 확인하지 않은 버전에는 태그를 만들지 않습니다.
 
 ### 30.5 사용자 표시 문구 원칙
 
-권장 표현:
-
-- 감지된 태그
-- 태그 초안
-- ~로 보입니다
-- ~일 수 있습니다
-- 수정할 수 있습니다
-
-피해야 할 표현:
-
-- 모든 물체를 찾았습니다
-- 정확히 분석했습니다
-- 위치를 확인했습니다
-- 개수를 보장합니다
+- 짧고 쉬운 '~합니다' 투로, 무엇이 일어났고 무엇을 하면 되는지 씁니다.
+- 감상, 격려, 격언을 넣지 않습니다.
+- 인식 결과를 확정 사실처럼 쓰지 않습니다.
 
 ### 30.6 저장소 공개 안전장치
 

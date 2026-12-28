@@ -10,6 +10,8 @@ Implication: Local tag suggestions, manual editing, local saving, and local sear
 
 ## D002: Local VLM Only for Advanced AI
 
+> 2026-12-28 D007로 폐기.
+
 Decision: Advanced AI analysis uses only an app-downloaded local VLM model.
 
 Reason: The product promise is local-first, and the user explicitly chose to remove Gemini/BYOK API Key input and external AI fallback.
@@ -41,6 +43,8 @@ Reason: Image analysis can be wrong, especially for counts, small objects, or am
 Implication: UI must allow editing, deletion, and manual additions.
 
 ## D006: Remove External BYOK Fallback
+
+> 외부 AI를 쓰지 않는다는 부분은 유효. 로컬 VLM 부분은 2026-12-28 D007로 폐기.
 
 Decision: Advanced photo analysis requires an app-downloaded approved on-device VLM model. BYOK Gemini is not a fallback.
 
@@ -107,3 +111,23 @@ Decision:
 Implication:
 - 앱 프로세스가 종료되면 모델 다운로드는 끊기고 이어받지 않습니다.
 - 저장된 기록의 사진을 바꾸거나 제목·메모·태그를 고치는 기능은 여전히 없습니다(제품 결정 필요).
+
+
+## 2026-12-28 - D007: 사진 일기로 다시 만듦 (v3.0.0)
+
+Decision:
+- 사용자의 요청("완전 다시 만들어줘, 인디앱이 아닌 스튜디오급으로")에 따라 화면과 데이터 층을 새로 씁니다. `applicationId`는 그대로라 업데이트로 받습니다.
+- 앱의 중심은 **사진 일기**입니다(사용자 선택). 하루가 한 지면입니다.
+- 내려받는 로컬 AI 모델(Gemma, 3.6GB)과 Hugging Face 토큰 입력을 **뺍니다**(사용자 선택). 기기 안 태그와 글자 인식은 남깁니다. D002와 D006의 로컬 VLM 부분을 대신합니다.
+- 인터넷·카메라 권한을 없앱니다. 모델을 내려받지 않으니 인터넷이 필요 없고, 촬영은 기기의 카메라 앱에 맡깁니다.
+- 데이터는 새 DB `diary.db`에 둡니다. 옛 `markscene.db`를 판올림하지 않고 사본을 읽어 옮깁니다. 옮기다 잘못돼도 옛 파일로 다시 할 수 있기 때문입니다. 옛 DB는 남겨 두되, 일기에서 지운 기록은 옛 DB에서도 지웁니다.
+- 새 일기에 자리가 없는 글(제목, 장면 요약, 묻고 답하기, 다시 볼 이유)은 사진 글에 이어 붙입니다. 기억 유형·기분·상황·'다시 보기'는 태그가 됩니다.
+
+Removed:
+- 로컬 VLM 분석과 대화, 스마트 앨범, 비교, 공간 타임라인, 자르기, CSV 내보내기(백업 ZIP 안의 `diary.md`가 대신함), 새 오디오 붙이기(옛 오디오는 재생됨), 인앱 리뷰, 온보딩, 앱 안 카메라.
+- 태그 인식이 실패하면 가짜 태그를 붙이던 `MockLocalImageTagger`.
+
+Implication:
+- 옮기지 않는 값: 기운(`energy`) 점수, 인식 신뢰도, 물체별 개수·위치. 옛 DB에는 남아 있습니다.
+- 옮긴 뒤 AI 모델 파일과 토큰은 지웁니다. 되돌릴 수 없지만 새 앱에서 쓸 데가 없습니다.
+- 3.0.0보다 낮은 버전으로는 내려갈 수 없습니다(Android가 막음). 내려가려면 앱을 지워야 하고 그때 데이터가 사라집니다.

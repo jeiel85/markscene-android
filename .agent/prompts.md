@@ -24,14 +24,14 @@ If the working tree is not clean, do not overwrite existing user changes. Report
 Then read these files in order:
 
 1. AGENTS.md
-2. docs/AGENT_SPEC.md
-3. docs/PRODUCT_BRIEF.md
+2. docs/2x/AGENT_SPEC.md
+3. docs/2x/PRODUCT_BRIEF.md
 4. docs/PRD.md
 5. docs/ARCHITECTURE.md
 6. docs/PRIVACY_AND_SECURITY.md
-7. docs/AI_PROVIDER_STRATEGY.md
-8. docs/LOCAL_TAGGING.md
-9. docs/UX_FLOW.md
+7. docs/2x/AI_PROVIDER_STRATEGY.md
+8. docs/2x/LOCAL_TAGGING.md
+9. docs/2x/UX_FLOW.md
 10. docs/DESIGN_SYSTEM.md
 11. docs/DATA_MODEL.md
 12. docs/ROADMAP.md

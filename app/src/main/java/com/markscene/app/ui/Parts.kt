@@ -66,7 +66,7 @@ fun PhotoImage(photo: Photo, modifier: Modifier = Modifier, scale: ContentScale 
         return
     }
     val context = LocalContext.current
-    val request = remember(file) { ImageRequest.Builder(context).data(file).crossfade(160).build() }
+    val request = remember(file) { ImageRequest.Builder(context).data(file).build() }
     AsyncImage(
         model = request,
         contentDescription = name,

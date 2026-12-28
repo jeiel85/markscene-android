@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,12 +41,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle as DayTextStyle
 
-/** 첫 사진이 있는 달부터 이번 달까지. */
-fun monthsOf(pages: List<DayPage>, today: LocalDate): List<YearMonth> {
-    val last = YearMonth.from(maxOf(today, pages.lastOrNull()?.day ?: today))
-    val first = YearMonth.from(minOf(today, pages.firstOrNull()?.day ?: today))
-    return generateSequence(first) { it.plusMonths(1) }.takeWhile { it <= last }.toList()
-}
+/** 일기가 있는 달과 이번 달. 아무것도 없는 달은 건너뛴다. */
+fun monthsOf(pages: List<DayPage>, today: LocalDate): List<YearMonth> =
+    (pages.map { it.day } + today).map(YearMonth::from).distinct().sorted()
 
 /** 달력. 날마다 그날의 대표 사진이 칸을 채운다. */
 @Composable
@@ -64,18 +58,19 @@ fun MonthsView(
     val months = remember(pages, today) { monthsOf(pages, today) }
     val byDay = remember(pages) { pages.associateBy { it.day } }
     val sheet = LocalSheet.current
-    Box(modifier.fillMaxSize().background(sheet.paper), contentAlignment = Alignment.TopCenter) {
+    Column(
+        modifier.fillMaxSize().background(sheet.paper).statusBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        PlainIcon(
+            Icons.Rounded.Settings, stringResource(R.string.settings), onSettings,
+            Modifier.align(Alignment.End).padding(end = 4.dp)
+        )
         LazyColumn(
             Modifier.widthIn(max = 640.dp).fillMaxSize(),
             listState,
-            contentPadding = PaddingValues(
-                start = 12.dp, end = 12.dp, bottom = 128.dp,
-                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
-            )
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 128.dp)
         ) { items(months, key = { it.toString() }) { Month(it, byDay, today, onDay) } }
-        Box(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp), contentAlignment = Alignment.TopEnd) {
-            PlainIcon(Icons.Rounded.Settings, stringResource(R.string.settings), onSettings)
-        }
     }
 }
 

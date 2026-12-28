@@ -82,7 +82,7 @@ fun DayView(
         if (wide) {
             // 넓은 화면은 펼친 책처럼: 왼쪽에 대표 사진, 오른쪽에 글과 나머지 사진.
             Row(Modifier.fillMaxSize()) {
-                Hero(page, cover, actions, Modifier.weight(1f).fillMaxHeight(), photoModifier)
+                Hero(page, cover, actions, Modifier.weight(1f).fillMaxHeight(), photoModifier, Alignment.BottomStart)
                 LazyColumn(
                     Modifier.weight(1f).fillMaxHeight().imePadding(),
                     listState,
@@ -130,7 +130,9 @@ private fun Hero(
     cover: Photo?,
     actions: DayActions,
     modifier: Modifier,
-    photoModifier: @Composable (Photo) -> Modifier
+    photoModifier: @Composable (Photo) -> Modifier,
+    // 넓은 화면에서는 오른쪽 아래가 막대에 가린다.
+    stampAt: Alignment = Alignment.BottomEnd
 ) {
     Box(modifier) {
         if (cover != null) {
@@ -156,7 +158,7 @@ private fun Hero(
                 )
             }
         }
-        DateStamp(page.day, 24.dp, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+        DateStamp(page.day, 24.dp, Modifier.align(stampAt).padding(20.dp))
     }
 }
 

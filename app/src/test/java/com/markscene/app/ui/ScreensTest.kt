@@ -8,9 +8,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -112,8 +116,16 @@ class ScreensTest {
 
     @Test fun search_results() {
         show(Samples.trip, Tab.Search) { SearchView(Samples.pages, "겨울", {}, {}, {}) }
-        rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("강릉", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("겨울 바다", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         shoot("search-2")
+    }
+
+    @Test fun tapping_a_word_while_typing_fills_the_box() {
+        var query by mutableStateOf("")
+        show(Samples.trip) { SearchView(Samples.pages, query, { query = it }, {}, {}) }
+        rule.onNodeWithTag("search").performClick()
+        rule.onNodeWithText("고양이").performClick()
+        rule.onNodeWithTag("search").assertTextContains("고양이")
     }
 
     @Test fun viewer() {

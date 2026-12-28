@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -65,15 +66,18 @@ private fun face(weight: Int) = Font(
 
 private val Pretendard = FontFamily(face(400), face(500), face(600), face(800))
 
+/** 한국어를 낱말 가운데서 끊지 않는다(Android 14부터. 그 전에는 글자마다 끊긴다). */
+private val ByWord = LineBreak(LineBreak.Strategy.Simple, LineBreak.Strictness.Normal, LineBreak.WordBreak.Phrase)
+
 object Type {
     /** 지면 머리의 날짜. */
     val day = TextStyle(fontFamily = Pretendard, fontWeight = FontWeight(800), fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.035).em)
     val title = TextStyle(fontFamily = Pretendard, fontWeight = FontWeight(800), fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.03).em)
     /** 하루의 글. 오래 읽는 글이라 줄 사이를 넉넉히 둔다. */
-    val note = TextStyle(fontFamily = Pretendard, fontWeight = FontWeight(400), fontSize = 17.sp, lineHeight = 29.sp, letterSpacing = (-0.01).em)
-    val caption = TextStyle(fontFamily = Pretendard, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = (-0.01).em)
+    val note = TextStyle(fontFamily = Pretendard, fontWeight = FontWeight(400), fontSize = 17.sp, lineHeight = 29.sp, letterSpacing = (-0.01).em, lineBreak = ByWord)
+    val caption = TextStyle(fontFamily = Pretendard, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = (-0.01).em, lineBreak = ByWord)
     val label = TextStyle(fontFamily = Pretendard, fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = (-0.02).em)
-    val small = TextStyle(fontFamily = Pretendard, fontWeight = FontWeight(500), fontSize = 12.sp, lineHeight = 17.sp)
+    val small = TextStyle(fontFamily = Pretendard, fontWeight = FontWeight(500), fontSize = 12.sp, lineHeight = 17.sp, lineBreak = ByWord)
 }
 
 @Composable

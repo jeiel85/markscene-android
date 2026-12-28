@@ -60,7 +60,7 @@
     <string name="backup">Make a backup file</string>
     <string name="backup_never">No backup yet. If you change phones, the diary is lost.</string>
     <string name="backup_last">Last backup %1$s</string>
-    <string name="backup_done">Backed up %1$d photos</string>
+    <string name="backup_done">Backed up %1$d photos. The file is not locked, so keep it somewhere safe.</string>
     <string name="backup_failed">Couldn’t back up</string>
     <string name="restore">Restore from backup</string>
     <string name="restore_about">Adds to the current diary. Photos already here are kept.</string>
