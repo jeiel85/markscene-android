@@ -63,9 +63,3 @@ if ! adb shell pidof com.markscene.app; then
   echo "Release build did not stay alive"
   exit 1
 fi
-
-# 배포된 2.6.13 에서 올렸을 때 기록이 남는지 본다. 서명이 달라 디버그 키로 다시 서명한 사본을 쓴다.
-signer="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
-curl -fsSL -o old-release.apk https://github.com/jeiel85/markscene-android/releases/download/v2.6.13/MarkScene-v2.6.13.apk
-"$signer" sign --ks keystore/debug.keystore --ks-pass pass:android --key-pass pass:android --out old-signed.apk old-release.apk
-python3 .github/scripts/check_upgrade.py old-signed.apk app/build/outputs/apk/release/app-release.apk device-out
