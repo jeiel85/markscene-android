@@ -111,7 +111,9 @@ class Backup(private val context: Context, private val repository: DiaryReposito
 
     private suspend fun restoreOld(data: String, extras: String?, dir: File): Int {
         val voices = File(dir, "audio").listFiles().orEmpty().associateBy { it.nameWithoutExtension }
-        return repository.insertOld(OldBackup.parse(data, extras)) { record ->
+        // 이미 있는 사진은 파일 이름이 달라(.webp) 한 벌 더 생기지 않게 건너뛴다.
+        val mine = repository.snapshot().first.filter { store.photoFile(it.file) != null }.map { it.id }.toSet()
+        return repository.insertOld(OldBackup.parse(data, extras).filter { it.id !in mine }) { record ->
             keep(File(dir, "images"), "${record.id}.jpg", store.photos) to
                 voices[record.id]?.let { keep(File(dir, "audio"), it.name, store.voices) }
         }

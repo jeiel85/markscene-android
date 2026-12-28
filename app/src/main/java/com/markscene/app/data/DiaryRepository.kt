@@ -1,6 +1,7 @@
 package com.markscene.app.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import android.net.Uri
 import androidx.room.withTransaction
 import com.markscene.app.domain.DayPage
@@ -102,7 +103,12 @@ class DiaryRepository(
     suspend fun move(id: String, day: LocalDate) = dao.setDay(id, day.toEpochDay())
 
     suspend fun delete(photo: Photo) = withContext(Dispatchers.IO) {
-        OldDatabase.forget(context.getDatabasePath(OldDatabase.NAME), photo.id)
+        try {
+            OldDatabase.forget(context.getDatabasePath(OldDatabase.NAME), photo.id)
+        } catch (e: SQLiteException) {
+            // 옛 파일이 상했어도 일기에서는 지워져야 한다.
+            android.util.Log.w("DiaryRepository", "old database unavailable: ${e.javaClass.simpleName}")
+        }
         dao.deletePhoto(photo.id)
         store.delete(photo.file, photo.voice)
     }
@@ -175,7 +181,10 @@ class DiaryRepository(
         return insertAll(photos, emptyList())
     }
 
-    /** 이미 있는 사진과 이미 쓴 글은 덮어쓰지 않는다. */
+    /**
+     * 이미 있는 사진과 이미 쓴 글은 덮어쓰지 않는다. 파일을 잃은 사진이면 파일만 되찾아 준다.
+     * @return 새로 들어왔거나 되찾은 사진 수
+     */
     suspend fun insertAll(photos: List<Photo>, days: List<DayRow>): Int = db.withTransaction {
         for (day in days) {
             val mine = dao.day(day.day)
@@ -188,7 +197,9 @@ class DiaryRepository(
         photos.count { photo ->
             val isNew = dao.insertPhoto(photo.toRow()) != -1L
             if (isNew) dao.insertTags(photo.tags.map { TagRow(photo.id, it) })
-            isNew
+            val found = !isNew && photo.file.isNotEmpty() && dao.file(photo.id)?.let(store::photoFile) == null
+            if (found) dao.setFile(photo.id, photo.file, photo.aspect, photo.colour)
+            isNew || found
         }
     }
 

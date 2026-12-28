@@ -171,6 +171,26 @@ class DiaryDataTest {
     }
 
     @Test
+    fun a_backup_brings_back_a_lost_photo_but_keeps_my_words() = runBlocking {
+        val photo = repository.add(listOf(Uri.fromFile(jpeg("a.jpg", "2024:08:15 18:30:00")))).photos.single()
+        val zip = File(work, "backup.zip")
+        val backup = Backup(context, repository)
+        backup.export(Uri.fromFile(zip))
+
+        // 옛 버전의 결함으로 사진 파일을 잃고 글만 남은 상태.
+        repository.store.photoFile(photo.file)!!.delete()
+        db.dao().setFile(photo.id, "", 1f, 0)
+        repository.setCaption(photo.id, "나중에 쓴 글")
+
+        assertEquals(1, backup.restore(Uri.fromFile(zip)))
+        val back = pages().flatMap { it.photos }.single()
+        assertEquals("나중에 쓴 글", back.caption)
+        assertEquals(photo.aspect, back.aspect, 0.001f)
+        assertTrue(repository.store.photoFile(back.file)!!.isFile)
+        assertEquals("다시 되돌려도 늘지 않는다", 0, backup.restore(Uri.fromFile(zip)))
+    }
+
+    @Test
     fun a_wrong_file_is_refused() {
         val file = jpeg("not-a-backup.jpg")
         assertThrows(IOException::class.java) { runBlocking { Backup(context, repository).restore(Uri.fromFile(file)) } }

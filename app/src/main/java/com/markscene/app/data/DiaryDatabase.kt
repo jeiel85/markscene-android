@@ -120,6 +120,12 @@ interface DiaryDao {
     @Query("SELECT EXISTS(SELECT 1 FROM photos WHERE id = :id)")
     suspend fun has(id: String): Boolean
 
+    @Query("SELECT file FROM photos WHERE id = :id")
+    suspend fun file(id: String): String?
+
+    @Query("UPDATE photos SET file = :file, aspect = :aspect, colour = :colour WHERE id = :id")
+    suspend fun setFile(id: String, file: String, aspect: Float, colour: Int)
+
     @Query("DELETE FROM photos WHERE id = :id")
     suspend fun deletePhoto(id: String)
 }
