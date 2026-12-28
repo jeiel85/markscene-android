@@ -104,6 +104,13 @@ android {
             all {
                 // 화면 시험은 그림을 새로 찍기만 한다(build/screens). 견주지는 않는다.
                 it.systemProperty("roborazzi.test.record", "true")
+                // Robolectric 이 실행 중에 받는 안드로이드 jar(200MB). Maven Central 이 GitHub 러너에
+                // 429 를 돌려줄 때가 있어 같은 파일을 두는 Google 의 미러에서 받는다.
+                it.systemProperty("robolectric.dependency.repo.id", "maven-central-mirror")
+                it.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2",
+                )
                 it.maxHeapSize = "3g"
             }
         }
