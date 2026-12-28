@@ -21,7 +21,9 @@ def shell(command: str) -> str:
 
 def shot(name: str) -> None:
     done = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60)
-    (out / f"{name}.png").write_bytes(done.stdout)
+    # 잠근 일기와 PIN 창은 캡처가 막혀 빈 그림이 나온다.
+    if done.stdout:
+        (out / f"{name}.png").write_bytes(done.stdout)
 
 
 def nodes() -> list[dict[str, str]]:
