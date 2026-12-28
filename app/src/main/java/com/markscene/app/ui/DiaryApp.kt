@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -91,7 +93,8 @@ enum class Tab(val title: Int) { Diary(R.string.tab_diary), Months(R.string.tab_
 /** 창 밖의 일(선택기를 띄우는 동안 잠그지 않기, 상태 표시줄 글자색)을 Activity 에 부탁한다. */
 interface Host {
     fun leavingForPicker()
-    fun lightStatusIcons(light: Boolean)
+    /** 시스템 막대의 아이콘을 밝게 할지. */
+    fun lightIcons(status: Boolean, navigation: Boolean)
     fun checkLock(onReady: () -> Unit)
 }
 
@@ -192,7 +195,18 @@ fun DiaryApp(model: DiaryViewModel, host: Host) {
                     )
                 }
                 val blankFilm = tab == Tab.Diary && current.photos.isEmpty()
-                SideEffect { host.lightStatusIcons(dark || photoOnTop || blankFilm || openPhoto != null) }
+                SideEffect {
+                    host.lightIcons(
+                        status = dark || photoOnTop || blankFilm || openPhoto != null,
+                        navigation = dark || openPhoto != null
+                    )
+                }
+
+                // 뒤로·홈 단추가 있는 기기에서만 높이가 생긴다.
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .windowInsetsBottomHeight(WindowInsets.tappableElement).background(sheet.paper)
+                )
 
                 Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)) {
                     BottomBar(tab, busy, { chosen ->

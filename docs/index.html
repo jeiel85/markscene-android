@@ -3,350 +3,92 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="MarkScene은 사진을 검색 가능한 비주얼 메모로 바꾸는 로컬 우선 Android 앱입니다." />
-  <title>MarkScene - 사진을 검색 가능한 기억으로</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <meta name="description" content="사진을 고르면 그날의 지면이 됩니다. 인터넷 권한이 없는 Android 사진 일기 MarkScene." />
+  <title>MarkScene - 사진 일기</title>
+  <link rel="icon" type="image/png" href="./assets/app-icon.png" />
   <style>
-    :root {
-      --bg: #f7f8f5;
-      --ink: #111827;
-      --muted: #5f6b7a;
-      --panel: #ffffff;
-      --line: #dfe5df;
-      --teal: #0f766e;
-      --teal-dark: #0b4f4a;
-      --sky: #0e7490;
-      --amber: #b45309;
-      --rose: #be123c;
-      --shadow: 0 18px 50px rgba(17, 24, 39, 0.14);
-    }
-
+    :root { --paper: #e2dad5; --ink: #1f1a17; --quiet: #574d47; --stamp: #ff6a2b; }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
     body {
-      margin: 0;
-      color: var(--ink);
-      background: var(--bg);
-      font-family: "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
-      line-height: 1.6;
+      margin: 0; color: var(--ink); background: var(--paper);
+      font: 500 17px/1.75 "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+      word-break: keep-all; overflow-wrap: anywhere;
     }
-    a { color: inherit; }
-    img { display: block; max-width: 100%; }
-    .shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
-    .nav {
-      position: sticky;
-      top: 0;
-      z-index: 5;
-      background: rgba(247, 248, 245, 0.92);
-      border-bottom: 1px solid var(--line);
-      backdrop-filter: blur(12px);
+    img { display: block; width: 100%; height: auto; }
+    a { color: inherit; text-underline-offset: 4px; }
+    h1, h2 { margin: 0; font-weight: 800; letter-spacing: -0.035em; line-height: 1.2; }
+    h1 { font-size: clamp(38px, 6vw, 68px); }
+    h2 { font-size: clamp(26px, 3.4vw, 38px); }
+    p { margin: 14px 0 0; max-width: 34em; }
+    .wrap { width: min(1080px, 100% - 40px); margin: 0 auto; }
+    .top { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 64px; align-items: center; padding: 72px 0; }
+    .name { font-weight: 800; }
+    .get {
+      display: inline-block; margin-top: 30px; padding: 14px 24px; border-radius: 30px;
+      color: var(--paper); background: var(--ink); font-weight: 600; text-decoration: none;
     }
-    .nav-inner {
-      height: 64px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; }
-    .brand img { width: 34px; height: 34px; border-radius: 8px; }
-    .nav-links { display: flex; gap: 18px; color: var(--muted); font-size: 14px; }
-    .nav-links a { text-decoration: none; }
-    .hero {
-      position: relative;
-      min-height: calc(100vh - 64px);
-      display: grid;
-      align-items: end;
-      overflow: hidden;
-      background:
-        linear-gradient(90deg, rgba(17, 24, 39, 0.96), rgba(17, 24, 39, 0.78), rgba(17, 24, 39, 0.22)),
-        url("./assets/screenshot-today.png") right 8% center / auto 92% no-repeat,
-        #111827;
-      color: #ffffff;
-    }
-    .hero .shell {
-      padding: 92px 0 72px;
-      display: grid;
-      grid-template-columns: minmax(0, 610px);
-      align-items: end;
-    }
-    .eyebrow {
-      width: fit-content;
-      padding: 6px 10px;
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      border-radius: 999px;
-      color: #ccfbf1;
-      font-size: 13px;
-      font-weight: 700;
-      background: rgba(15, 118, 110, 0.35);
-    }
-    h1 {
-      margin: 18px 0 18px;
-      font-size: clamp(42px, 7vw, 86px);
-      line-height: 1.02;
-      letter-spacing: 0;
-    }
-    .lead {
-      max-width: 580px;
-      margin: 0 0 28px;
-      color: rgba(255, 255, 255, 0.82);
-      font-size: clamp(17px, 2vw, 22px);
-    }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
-    .btn {
-      display: inline-flex;
-      min-height: 46px;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 11px 16px;
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      border-radius: 8px;
-      color: #ffffff;
-      text-decoration: none;
-      font-weight: 800;
-      background: rgba(255, 255, 255, 0.12);
-    }
-    .btn.primary { border-color: transparent; background: #0f766e; }
-    .hero-hint {
-      margin-top: 34px;
-      color: rgba(255, 255, 255, 0.74);
-      font-size: 14px;
-    }
-    .band { padding: 72px 0; border-bottom: 1px solid var(--line); }
-    .section-head {
-      display: grid;
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-      gap: 28px;
-      align-items: end;
-      margin-bottom: 28px;
-    }
-    h2 { margin: 0; font-size: clamp(28px, 4vw, 46px); line-height: 1.12; letter-spacing: 0; }
-    .section-head p, .muted { color: var(--muted); margin: 0; }
-    .screen-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 18px;
-    }
-    .screen {
-      padding: 10px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--panel);
-      box-shadow: var(--shadow);
-    }
-    .screen img { border-radius: 6px; aspect-ratio: 9 / 16; object-fit: cover; }
-    .screen strong { display: block; margin-top: 10px; font-size: 14px; }
-    .feature-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-    }
-    .feature {
-      min-height: 190px;
-      padding: 22px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--panel);
-    }
-    .feature b { color: var(--teal-dark); }
-    .feature p { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
-    .privacy {
-      display: grid;
-      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-      gap: 28px;
-      align-items: center;
-    }
-    .privacy-list {
-      display: grid;
-      gap: 10px;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .privacy-list li {
-      padding: 14px 16px;
-      border-left: 4px solid var(--teal);
-      border-radius: 8px;
-      background: var(--panel);
-      color: var(--muted);
-    }
-    .links {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-    }
-    .link-card {
-      padding: 18px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--panel);
-      text-decoration: none;
-      min-height: 118px;
-    }
-    .link-card span { display: block; color: var(--muted); font-size: 13px; margin-top: 8px; }
-    footer { padding: 34px 0; color: var(--muted); font-size: 14px; }
-    footer .shell { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
-
-    @media (max-width: 880px) {
-      .section-head, .privacy { grid-template-columns: 1fr; }
-      .screen-grid, .feature-grid, .links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .nav-links { display: none; }
-      .hero { min-height: 720px; background-position: center, right -88px center, center; }
-    }
-    @media (max-width: 560px) {
-      .shell { width: min(100% - 28px, 1120px); }
-      .hero .shell { padding: 74px 0 48px; }
-      .screen-grid, .feature-grid, .links { grid-template-columns: 1fr; }
-      .actions { flex-direction: column; align-items: stretch; }
+    .get:focus-visible, a:focus-visible { outline: 3px solid var(--stamp); outline-offset: 3px; }
+    .phone { width: min(340px, 100%); margin: 0 auto; border: 8px solid var(--ink); border-radius: 34px; overflow: hidden; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; padding: 56px 0; }
+    .row.turn > :first-child { order: 2; }
+    .offline { color: #e8ecee; background: #14171a; }
+    .offline .wrap { padding: 72px 0; }
+    .wide { padding: 72px 0 0; }
+    .wide img { margin-top: 28px; }
+    footer { padding: 48px 0; color: var(--quiet); font-size: 15px; }
+    footer a { margin-right: 18px; }
+    @media (max-width: 760px) {
+      .top, .row { grid-template-columns: 1fr; gap: 36px; padding: 44px 0; }
+      .row.turn > :first-child { order: 0; }
     }
   </style>
 </head>
 <body>
-  <nav class="nav">
-    <div class="shell nav-inner">
-      <a class="brand" href="./" aria-label="MarkScene 홈">
-        <img src="./assets/app-icon.png" alt="" />
-        <span>MarkScene</span>
-      </a>
-      <div class="nav-links" aria-label="주요 링크">
-        <a href="#screens">화면</a>
-        <a href="#features">기능</a>
-        <a href="#privacy">개인정보</a>
-        <a href="#resources">자료</a>
-      </div>
-    </div>
-  </nav>
-
-  <header class="hero">
-    <div class="shell">
-      <div>
-        <div class="eyebrow">Android · v2.6.12 · Local-first visual memory</div>
-        <h1>MarkScene</h1>
-        <p class="lead">
-          사진 한 장을 태그, 기억 유형, 메모, 다시 보기 목록으로 정리해 나중에 바로 찾을 수 있는 개인 비주얼 메모 앱입니다.
-        </p>
-        <div class="actions">
-          <a class="btn primary" href="https://github.com/jeiel85/markscene-android/releases">APK 다운로드</a>
-          <a class="btn" href="https://github.com/jeiel85/markscene-android">GitHub 저장소</a>
-          <a class="btn" href="./privacy/">개인정보 처리방침</a>
-        </div>
-        <p class="hero-hint">외부 AI API Key 없이 기본 기능과 로컬 VLM 고급 분석이 동작합니다.</p>
-      </div>
-    </div>
-  </header>
-
   <main>
-    <section class="band" id="screens">
-      <div class="shell">
-        <div class="section-head">
-          <h2>오늘의 장면부터 다시 보기까지</h2>
-          <p>v2.6.12 기준 MarkScene은 Scene Timeline, 새 기록 작성, 검색, Recall Box와 로컬 VLM 고급 분석을 중심으로 사진 기록을 빠르게 쌓고 다시 찾는 흐름을 제공합니다.</p>
-        </div>
-        <div class="screen-grid">
-          <article class="screen">
-            <img src="./assets/screenshot-today.png" alt="오늘의 장면 타임라인 화면" />
-            <strong>Today Timeline</strong>
-          </article>
-          <article class="screen">
-            <img src="./assets/screenshot-create.png" alt="새 기록 작성 화면" />
-            <strong>Memory Tags</strong>
-          </article>
-          <article class="screen">
-            <img src="./assets/screenshot-search.png" alt="검색 화면" />
-            <strong>Fast Search</strong>
-          </article>
-          <article class="screen">
-            <img src="./assets/screenshot-recall.png" alt="Recall Box 화면" />
-            <strong>Recall Box</strong>
-          </article>
-        </div>
+    <div class="wrap top">
+      <div>
+        <div class="name">MarkScene</div>
+        <h1>사진을 고르면<br />그날의 지면이 됩니다</h1>
+        <p>여러 날의 사진을 한꺼번에 골라도 찍은 날짜대로 나뉘어 들어갑니다. 글은 쓰고 싶을 때만 씁니다.</p>
+        <a class="get" href="https://github.com/jeiel85/markscene-android/releases">Android 앱 받기</a>
       </div>
-    </section>
+      <div class="phone"><img src="./assets/day.png" width="617" height="1230" alt="하루 지면: 맨 위에 바다 사진과 날짜 도장, 아래에 그날의 글과 사진" /></div>
+    </div>
 
-    <section class="band" id="features">
-      <div class="shell">
-        <div class="section-head">
-          <h2>검색 가능한 기억으로 바꾸는 기능</h2>
-          <p>자동 태그는 시작점이고, 최종 기록은 사용자가 편집합니다. 사진, 태그, OCR, 메모, 기억 유형이 모두 로컬 검색의 단서가 됩니다.</p>
-        </div>
-        <div class="feature-grid">
-          <article class="feature">
-            <b>Photo Picker + CameraX</b>
-            <p>전체 갤러리 스캔 없이 사용자가 고른 사진만 처리하고, 촬영 플로우는 CameraX 기반으로 동작합니다.</p>
-          </article>
-          <article class="feature">
-            <b>ML Kit local tags and OCR</b>
-            <p>태그 초안과 텍스트 인식을 기기 안에서 처리해 API Key 없이도 핵심 기록 흐름을 사용할 수 있습니다.</p>
-          </article>
-          <article class="feature">
-            <b>Room FTS search</b>
-            <p>태그, 제목, 메모, OCR 텍스트, 기억 유형을 빠르게 찾도록 로컬 DB와 검색 인덱스를 사용합니다.</p>
-          </article>
-          <article class="feature">
-            <b>Recall Box and weekly recap</b>
-            <p>다시 볼 기록을 따로 모으고, 주간 회고와 인기 태그로 기록의 흐름을 확인할 수 있습니다.</p>
-          </article>
-          <article class="feature">
-            <b>Secure sharing and export</b>
-            <p>폴라로이드형 공유 이미지, ZIP 백업·복구, Markdown/CSV 내보내기로 기록을 꺼내 쓸 수 있습니다. 저장한 사진에는 EXIF가 남지 않습니다.</p>
-          </article>
-          <article class="feature">
-            <b>Local VLM analysis</b>
-            <p>다운로드한 로컬 모델로 사진 검증, 장면 요약, 추천 태그를 만들고 결과는 수정 가능한 제안으로 표시합니다.</p>
-          </article>
-        </div>
+    <div class="wrap row turn">
+      <div>
+        <h2>지면 색은 그날 사진에서 나옵니다</h2>
+        <p>바다에 간 날과 화분을 옮긴 날의 종이색이 다릅니다. 사진은 자르지 않고 비율에 맞춰 놓고, 날짜는 필름 카메라처럼 구석에 찍습니다.</p>
       </div>
-    </section>
+      <div class="phone"><img src="./assets/day-green.png" width="617" height="1230" loading="lazy" alt="초록 지면: 화분 사진에서 가져온 색" /></div>
+    </div>
 
-    <section class="band" id="privacy">
-      <div class="shell privacy">
-        <div>
-          <h2>기본값은 로컬 우선</h2>
-          <p class="muted">MarkScene은 사진 기록 앱이 다루는 정보가 민감할 수 있다는 전제에서 설계됩니다. 기본 기능과 로컬 AI 분석은 외부 AI 제공자 전송 없이 동작합니다.</p>
-        </div>
-        <ul class="privacy-list">
-          <li>기본 사진 가져오기는 Android Photo Picker를 우선합니다.</li>
-          <li>MANAGE_EXTERNAL_STORAGE와 광범위한 사진/동영상 권한을 사용하지 않습니다.</li>
-          <li>외부 AI 분석용 API Key 입력을 제공하지 않습니다.</li>
-          <li>모델 다운로드 토큰, 사진 바이트, 프롬프트, AI 응답, 민감 정보는 로그에 남기지 않습니다.</li>
-        </ul>
+    <div class="wrap row">
+      <div>
+        <h2>달력으로, 낱말로 다시 찾습니다</h2>
+        <p>달력의 날마다 대표 사진이 들어 있습니다. 글, 장소, 태그, 사진 속 글자로 찾고, 지난 해 같은 날의 사진도 지면 끝에 나옵니다.</p>
       </div>
-    </section>
+      <div class="phone"><img src="./assets/months.png" width="617" height="1230" loading="lazy" alt="달력: 날짜 칸마다 그날의 사진" /></div>
+    </div>
 
-    <section class="band" id="resources">
-      <div class="shell">
-        <div class="section-head">
-          <h2>프로젝트와 출시 준비 자료</h2>
-          <p>소스, 릴리즈, 개인정보 처리방침, Play Store 준비 자료를 한곳에서 확인할 수 있습니다.</p>
-        </div>
-        <div class="links">
-          <a class="link-card" href="https://github.com/jeiel85/markscene-android">
-            GitHub Repository
-            <span>소스 코드와 이슈 추적</span>
-          </a>
-          <a class="link-card" href="https://github.com/jeiel85/markscene-android/releases">
-            Releases
-            <span>APK 및 태그 릴리즈</span>
-          </a>
-          <a class="link-card" href="./privacy/">
-            Privacy Policy
-            <span>사진, 로컬 모델, AI 처리 원칙</span>
-          </a>
-          <a class="link-card" href="./PLAY_STORE_CHECKLIST.md">
-            Play Store Checklist
-            <span>권한, Data Safety, ASO 점검</span>
-          </a>
-        </div>
+    <div class="offline">
+      <div class="wrap">
+        <h2>인터넷 권한이 없습니다</h2>
+        <p>일기는 이 기기에만 있습니다. 카메라, 갤러리, 위치 권한도 요구하지 않고 가입도 광고도 없습니다. 지문이나 화면 잠금으로 잠그고, 전체를 파일 하나로 백업해 새 휴대폰에서 되돌립니다.</p>
+        <p><a href="./privacy/">개인정보 처리방침</a></p>
       </div>
-    </section>
+    </div>
+
+    <div class="wrap wide">
+      <h2>태블릿에서는 펼친 책처럼</h2>
+      <img src="./assets/tablet.png" width="1280" height="800" loading="lazy" alt="태블릿 화면: 왼쪽에 대표 사진, 오른쪽에 글과 나머지 사진" />
+    </div>
   </main>
 
-  <footer>
-    <div class="shell">
-      <span>MarkScene © 2026</span>
-      <span><a href="./branding/">Branding</a> · <a href="../LICENSE">MIT License</a></span>
-    </div>
+  <footer class="wrap">
+    <a href="./privacy/">개인정보 처리방침</a>
+    <a href="https://github.com/jeiel85/markscene-android">소스 코드 (MIT)</a>
+    <a href="https://github.com/jeiel85/markscene-android/issues">문의</a>
   </footer>
 </body>
 </html>

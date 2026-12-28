@@ -67,7 +67,7 @@ private fun face(weight: Int) = Font(
 
 private val Pretendard = FontFamily(face(400), face(500), face(600), face(800))
 
-/** 한국어를 낱말 가운데서 끊지 않는다(Android 14부터. 그 전에는 글자마다 끊긴다). */
+/** 한국어를 낱말 가운데서 끊지 않는다(지원하는 기기에서만. 나머지는 글자마다 끊긴다). */
 private val ByWord = LineBreak(LineBreak.Strategy.Simple, LineBreak.Strictness.Normal, LineBreak.WordBreak.Phrase)
 
 object Type {

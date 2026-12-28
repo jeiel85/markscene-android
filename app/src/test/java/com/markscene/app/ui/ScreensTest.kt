@@ -157,7 +157,7 @@ class ScreensTest {
     }
 }
 
-private const val PHONE = "ko-w411dp-h891dp-xxhdpi"
+private const val PHONE = "ko-w411dp-h820dp-xxhdpi"
 private const val TABLET = "ko-w1280dp-h800dp-land-xhdpi"
 
 /** 화면 시험용 일기. 사진은 이 시험을 위해 만든 그림이다. */

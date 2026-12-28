@@ -52,6 +52,8 @@ class MainActivity : FragmentActivity(), Host {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // 시스템이 까는 흰 띠 대신 지면 색을 쓴다(DiaryApp).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         intentHandled = savedInstanceState?.getBoolean(HANDLED) ?: false
         lifecycleScope.launch { model.settings.state.collect(::protectScreen) }
         setContent {
@@ -143,8 +145,11 @@ class MainActivity : FragmentActivity(), Host {
 
     override fun leavingForPicker() = autoLock.onPickerLaunched()
 
-    override fun lightStatusIcons(light: Boolean) {
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !light
+    override fun lightIcons(status: Boolean, navigation: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).run {
+            isAppearanceLightStatusBars = !status
+            isAppearanceLightNavigationBars = !navigation
+        }
     }
 
     /** 잠가 둔 일기가 최근 앱 화면에 비치지 않게 한다. */
