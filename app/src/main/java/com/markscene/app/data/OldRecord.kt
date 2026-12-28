@@ -116,6 +116,28 @@ object OldDatabase {
         }
     }
 
+    /** 일기에서 지운 기록은 남겨 둔 옛 DB 에서도 지운다. */
+    fun forget(file: File, id: String) {
+        if (!file.isFile) return
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            // 지운 글이 파일의 빈 자리에 남지 않게 한다.
+            db.rawQuery("PRAGMA secure_delete = ON", null).use { it.moveToFirst() }
+            db.beginTransaction()
+            try {
+                // 찾기 색인은 행을 지워도 낱말이 남는다. 다시 만들 수 있는 것이고 이제 쓰지도 않는다.
+                db.execSQL("DROP TABLE IF EXISTS records_fts")
+                for (table in tables(db)) {
+                    val columns = db.rawQuery("SELECT * FROM `$table` LIMIT 0", null).use { it.columnNames.toSet() }
+                    if (table == "photo_records") db.delete(table, "id = ?", arrayOf(id))
+                    else if ("recordId" in columns) db.delete("`$table`", "recordId = ?", arrayOf(id))
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }
+    }
+
     private fun tables(db: SQLiteDatabase): Set<String> =
         db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'", null).use { c ->
             buildSet { while (c.moveToNext()) add(c.getString(0)) }

@@ -102,6 +102,7 @@ class DiaryRepository(
     suspend fun move(id: String, day: LocalDate) = dao.setDay(id, day.toEpochDay())
 
     suspend fun delete(photo: Photo) = withContext(Dispatchers.IO) {
+        OldDatabase.forget(context.getDatabasePath(OldDatabase.NAME), photo.id)
         dao.deletePhoto(photo.id)
         store.delete(photo.file, photo.voice)
     }

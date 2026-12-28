@@ -52,7 +52,7 @@ class Settings(private val context: Context) {
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             ).getBoolean("biometric_lock", false)
-        }.getOrDefault(false)
+        }.getOrDefault(true) // 읽지 못하면 잠가 두었던 것으로 본다. 설정에서 끌 수 있다.
     }
 
     private companion object {

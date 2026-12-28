@@ -1,138 +1,37 @@
-# Architecture
+# 아키텍처
 
-## Architecture Goals
+MVVM입니다. 화면(Compose)이 하나의 `DiaryViewModel`을 보고, 뷰모델이 `DiaryRepository`를 씁니다. 화면 수가 적고 모두 같은 일기 데이터를 보므로 화면마다 뷰모델을 나누거나 유스케이스 층을 두지 않았습니다.
 
-- Local-first.
-- Fast perceived response.
-- Clear separation between UI, domain, data, and AI providers.
-- Replaceable AI provider layer.
-- No dependency on a real API key for core development.
+## 패키지
 
-## Suggested Package Structure
+`app/src/main/java/com/markscene/app/`
 
-```text
-app/
-  core/
-    database/
-    datastore/
-    design/
-    image/
-    model/
-    permissions/
-    security/
-    util/
-  data/
-    record/
-    tag/
-    settings/
-  domain/
-    record/
-    tag/
-    analysis/
-  ai/
-    provider/
-    prompt/
-    parser/
-  feature/
-    home/
-    camera/
-    picker/
-    analysis/
-    recorddetail/
-    search/
-    settings/
-```
+| 패키지 | 책임 |
+| --- | --- |
+| `domain/` | Android에 기대지 않는 규칙: 지면 배치(`PageLayout`), 날짜 도장(`Stamp`), 지면 색(`PageColour`), 하루 묶기·촬영 시각·찾기(`Diary`), 태그 이름(`Labels`) |
+| `data/` | 저장: Room DB(`DiaryDatabase`), 사진 파일(`PhotoStore`), 기기 안 인식(`PhotoReader`), 설정, 백업, 2.x 기록 읽기(`OldRecord`) |
+| `ui/` | 화면과 뷰모델, 공유할 지면 그리기(`PagePrinter`), 잠금(`security/`) |
+| `widget/` | 홈 화면 위젯 |
 
-## Layers
+`domain`은 단위 시험으로, `data`는 에뮬레이터 시험으로, `ui`는 화면 그림을 찍는 시험으로 확인합니다.
 
-### UI Layer
-
-- Jetpack Compose screens.
-- ViewModels expose immutable UI state.
-- UI sends user actions to ViewModels.
-- UI does not directly call ML Kit, network clients, or databases.
-
-### Domain Layer
-
-- Use cases for saving records, generating tags, searching records, and running advanced analysis.
-- Contains business rules such as confidence filtering and tag normalization.
-
-### Data Layer
-
-- Room database.
-- DataStore for non-secret settings.
-- Encrypted storage for model-download tokens when required by a gated model source.
-- Repositories hide persistence details from domain and UI.
-
-### AI Layer
-
-- Local tagger interface.
-- Advanced AI provider interface.
-- Mock providers for development and testing.
-- Local VLM implementation for app-downloaded, approved MediaPipe-compatible models.
-- No external AI provider fallback.
-
-## Core Interfaces
-
-```kotlin
-interface LocalImageTagger {
-    suspend fun generateTags(input: ImageInput): List<TagSuggestion>
-}
-
-interface AdvancedVisionProvider {
-    suspend fun analyzeImage(request: AdvancedAnalysisRequest): Result<AdvancedAnalysis>
-}
-
-interface SecureTokenStore {
-    suspend fun saveModelDownloadToken(token: String)
-    suspend fun getModelDownloadToken(): String?
-    suspend fun clearModelDownloadToken()
-}
-```
-
-## Data Flow
+## 사진을 넣을 때
 
 ```text
-Photo capture/import
-  -> image stored in app storage
-  -> local tag generation starts
-  -> UI shows image immediately
-  -> tag suggestions appear as editable chips
-  -> user edits tags
-  -> record saved in Room
-  -> records searchable locally
+고른 사진 → 앱 캐시에 임시 복사 → 촬영 시각 읽기
+  → 긴 변 2400px 로 줄여 JPEG 로 다시 저장(위치 같은 사진 속 정보는 빠짐)
+  → 비율·대표색과 함께 DB 에 기록 → 지면에 바로 보임
+  → 뒤에서 태그와 글자를 읽어 덧붙임(실패해도 사진은 남음)
 ```
 
-## Advanced Analysis Flow
+## 2.x에서 옮길 때
 
-```text
-User taps Advanced AI Analysis
-  -> require configured local VLM model
-  -> show on-device analysis warning
-  -> resize/compress selected image
-  -> call local VLM provider
-  -> parse structured result
-  -> show suggestions as editable data
-  -> user confirms or edits
-  -> save result locally
-```
+1. 처음 켤 때 옛 `markscene.db`(WAL 포함)를 캐시에 복사해 사본을 읽습니다.
+2. 새 `diary.db`에 한 번에 넣습니다. 이미 있는 것은 덮어쓰지 않습니다.
+3. 끝까지 옮긴 뒤에만 끝났다고 적고, 쓰지 않는 AI 모델 파일과 내려받기 토큰을 지웁니다.
 
-## Permission Strategy
+중간에 멈추면 다음에 다시 합니다. 옛 DB는 옮긴 뒤에도 남겨 두되, 일기에서 지운 기록은 옛 DB에서도 지웁니다.
 
-MVP should only need camera permission for capture. Gallery import should use Android Photo Picker.
+## 권한
 
-Avoid:
-
-- Broad storage permissions.
-- Broad photo/video permissions.
-- Background location.
-- Manage all files access.
-
-## Error Handling Principles
-
-- No local model: show model download setup prompt.
-- Local model error: keep local tags and show retry or model re-download guidance.
-- Model download network error: keep local tags and show retry.
-- AI parse error: show raw failure state only in debug builds; user-facing message should be simple.
-- Local database error: show non-destructive error and avoid data loss.
-
+매니페스트에 직접 적은 권한이 없고, 라이브러리가 넣는 `INTERNET`은 뺍니다. 새 권한은 사용자 승인 없이 더하지 않습니다.

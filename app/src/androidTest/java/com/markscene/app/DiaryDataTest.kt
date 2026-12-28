@@ -112,6 +112,8 @@ class DiaryDataTest {
             old.execSQL("INSERT INTO photo_tags VALUES ('t1', 'r1', 'cat', NULL, 'LocalImageLabel', 0.9, 0, 1)")
             old.execSQL("INSERT INTO memory_contexts VALUES ('c1', 'r1', 'Idea', NULL, NULL, NULL, 1, NULL, 1, 1)")
             old.execSQL("INSERT INTO chat_messages VALUES ('m1', 'r1', 'user', '뭐지?', 1)")
+            old.execSQL("CREATE VIRTUAL TABLE records_fts USING FTS4(recordId TEXT NOT NULL, title TEXT NOT NULL, memo TEXT NOT NULL, ocrText TEXT NOT NULL, tagsText TEXT NOT NULL, tokenize=unicode61)")
+            old.execSQL("INSERT INTO records_fts VALUES ('r1', '제목', 'secretword', '글자', 'cat')")
         }
     }
 
@@ -130,6 +132,18 @@ class DiaryDataTest {
         // 사진 파일을 잃은 기록도 글은 옮긴다.
         assertEquals("사진 잃은 기록", photos.getValue("r2").caption)
         assertEquals("", photos.getValue("r2").file)
+    }
+
+    @Test
+    fun a_deleted_record_leaves_the_old_file_too() = runBlocking {
+        oldApp()
+        repository.moveOldRecords()
+        repository.delete(pages().flatMap { it.photos }.first { it.id == "r1" })
+        val old = context.getDatabasePath(OldDatabase.NAME)
+        assertEquals(listOf("r2"), OldDatabase.read(old).map { it.id })
+        val left = old.readBytes().toString(Charsets.UTF_8)
+        assertFalse("묻고 답한 글이 남았다", left.contains("뭐지?"))
+        assertFalse("찾기 색인에 글이 남았다", left.contains("secretword"))
     }
 
     @Test

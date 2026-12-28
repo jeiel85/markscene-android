@@ -1,6 +1,7 @@
 package com.markscene.app.ui
 
 import android.app.Application
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -33,7 +34,6 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
-import javax.imageio.ImageIO
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -157,8 +157,8 @@ object Samples {
 
     private fun photo(name: String, day: LocalDate, hour: Int, caption: String = "", place: String = "", vararg tags: String): Photo {
         val (aspect, colour) = colours.getOrPut(name) {
-            val image = ImageIO.read(File("src/test/photos/$name.jpg"))
-            val pixels = IntArray(32 * 32) { image.getRGB((it % 32) * image.width / 32, (it / 32) * image.height / 32) }
+            val image = BitmapFactory.decodeFile("src/test/photos/$name.jpg")
+            val pixels = IntArray(32 * 32) { image.getPixel((it % 32) * image.width / 32, (it / 32) * image.height / 32) }
             image.width.toFloat() / image.height to PageColour.pick(pixels)
         }
         return Photo(
