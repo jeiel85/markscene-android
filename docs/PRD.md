@@ -1,107 +1,59 @@
-# Product Requirements Document
+# 제품 요구사항
 
-## Objective
+## 무엇인가
 
-Build a first release of MarkScene that validates the core visual record workflow.
+MarkScene은 **사진 일기**입니다. 사진을 고르면 찍은 날의 지면에 들어가고, 하루가 한 지면이 됩니다. 글은 써도 되고 안 써도 됩니다.
 
-## MVP User Story
+2.x까지는 "사진을 검색 가능한 메모로 바꾸는 앱"이었습니다. 3.0에서 중심을 바꾼 이유는 `.agent/decisions.md`의 D007에 있습니다.
 
-As a user, I want to take or select a photo, receive automatic tag suggestions, edit them, save the result, and find it later by searching tags or notes.
+## 요구사항
 
-## Functional Requirements
+### R1. 사진 넣기
 
-### R1. Photo Capture
+- Android Photo Picker로 한 번에 여러 장을 고릅니다. 갤러리 권한을 요구하지 않습니다.
+- 사진은 찍은 날(EXIF → 갤러리 시각 → 지금)의 지면에 저절로 들어갑니다. 날짜는 나중에 옮길 수 있습니다.
+- 바로 찍을 때는 기기의 카메라 앱을 씁니다. 카메라 권한을 요구하지 않습니다.
+- 다른 앱에서 공유한 사진과 글도 받습니다.
+- 읽지 못한 사진이 있으면 몇 장인지 알립니다.
 
-- The app must allow the user to capture a new photo.
-- Captured photos must be shown immediately after capture.
-- Captured photos must be saved only in app-controlled storage unless the user explicitly exports them.
+### R2. 하루 지면
 
-### R2. Photo Import
+- 사진을 자르지 않고 비율에 맞춰 잡지처럼 놓습니다.
+- 지면 색은 그날 대표 사진에서 나옵니다. 글씨가 읽히는 대비를 지킵니다.
+- 날짜는 필름 카메라식 도장으로 찍습니다.
+- 하루 글과 사진마다의 글을 쓸 수 있고, 쓰는 대로 저장합니다.
+- 지난 해 같은 날의 사진을 보여 줍니다.
+- 지면을 그림 한 장으로 공유합니다.
 
-- The app must allow the user to select a photo through Android Photo Picker.
-- The app must not require broad gallery permissions for basic import.
-- The app must only process selected images.
+### R3. 다시 보기와 찾기
 
-### R3. Local Tag Suggestions
+- 달력에서 날을 고릅니다.
+- 글, 장소, 태그, 사진 속 글자로 찾습니다. 인터넷 없이 됩니다.
 
-- The app must generate basic tag suggestions without requiring an API key.
-- Tag suggestions must be editable.
-- Tag suggestions must be removable.
-- The user must be able to add custom tags.
+### R4. 기기 안 인식
 
-### R4. Record Saving
+- 태그와 사진 속 글자는 기기 안에서 읽습니다. 태그는 지우고 더할 수 있습니다.
+- 인식하지 못하면 비워 둡니다. 가짜 결과를 넣지 않습니다.
 
-- The app must save a visual record locally.
-- A record includes image reference, title, memo, tags, creation time, and analysis metadata.
-- Records must be deletable.
+### R5. 지키기
 
-### R5. Search
+- 앱 잠금(생체 인증·기기 비밀번호), 화면 캡처 막기.
+- ZIP 백업과 되돌리기. 백업에는 다른 앱에서도 읽히는 `diary.md`가 들어갑니다. 2.x 백업도 되돌릴 수 있습니다.
+- 인터넷 권한이 없습니다.
 
-- The app must allow local search by tag, title, and memo.
-- Search must work without network access.
+### R6. 2.x에서 넘어오기
 
-### R6. Optional Advanced AI
+- 옛 기록의 사진·글·장소·태그·오디오를 일기로 옮깁니다.
+- 새 일기에 자리가 없는 칸(제목, 장면 요약, 묻고 답하기, 다시 볼 이유)은 사진 글에 이어 붙입니다.
 
-- The app may support local VLM advanced analysis after the app downloads an approved compatible model file.
-- The app must not support Gemini/BYOK external advanced analysis.
-- Advanced analysis must use the configured local VLM model only.
-- Advanced analysis must be optional.
-- Advanced analysis must require explicit user action.
-- Before local VLM analysis, the app must disclose that processing happens on device, may take time, and remains a suggestion.
+## 하지 않는 것
 
-### R7. Settings
+- 로그인, 클라우드 동기화, 광고, 분석 SDK
+- 외부 AI와 내려받는 대형 AI 모델
+- 전체 갤러리 훑기, 위치 추적
 
-- The app must include a settings screen.
-- The settings screen must allow downloading or deleting a local VLM model file when local advanced AI is supported.
-- The settings screen should present local AI models as a catalog, clearly separating ready-to-download photo analysis models from planned or compatibility-check models.
-- The settings screen must not expose external AI API key setup.
-- First-run onboarding must explain that large local AI models are not bundled with the app and are optional downloads for advanced analysis.
-- First-run onboarding should provide a path to the model download guidance in Settings for users who want advanced analysis immediately.
-- If the configured model source requires license-gated download access, the settings screen may store/delete a download-only read token.
-- If license-gated access is required, the settings screen should guide the user through license acceptance, read-token creation, token storage, and download in a clear sequence.
-- The user must be able to view privacy-related information.
+## 잘 됐는지 보는 법
 
-## Non-Functional Requirements
-
-### Performance
-
-- The app should show selected/captured images immediately.
-- Analysis should run asynchronously.
-- The user should not be blocked by full-screen loading when avoidable.
-
-### Privacy
-
-- Local-first by default.
-- No automatic upload.
-- No broad media scanning.
-- No background location.
-- No analytics in MVP.
-
-### Reliability
-
-- Network failure must not break local features.
-- AI provider failure must show a recoverable error.
-- Missing local model state must show setup guidance, not a crash.
-
-## Out of Scope for MVP
-
-- Cloud sync.
-- Account system.
-- Team sharing.
-- Web app.
-- Automatic whole-gallery indexing.
-- Background analysis.
-- Subscription/payment system.
-- Production backend.
-
-## Success Criteria
-
-The MVP is successful if a user can complete this flow in under one minute:
-
-1. Open app.
-2. Capture or select photo.
-3. See tag suggestions.
-4. Edit at least one tag.
-5. Save the record.
-6. Find the record through search.
-
+1. 처음 연 사람이 설명 없이 사진 세 장을 넣고 그날 지면을 본다.
+2. 2.x 사용자가 업데이트한 뒤 기록 수가 그대로다.
+3. 한 달 전 사진을 달력이나 찾기로 다시 연다.

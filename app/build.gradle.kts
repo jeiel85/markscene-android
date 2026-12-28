@@ -12,24 +12,6 @@ android {
     namespace = "com.markscene.app"
     compileSdk = 36
 
-    // 기본값: Google Gemma-3n E2B INT4 LiteRT-LM 모델 (HuggingFace 라이선스 수락 + 사용자 토큰 필요).
-    // gradle property 또는 환경 변수로 다른 MediaPipe 호환 .task/.litertlm URL을 주입할 수 있다.
-    val localVlmModelUrl = providers.gradleProperty("MARKSCENE_LOCAL_VLM_MODEL_URL")
-        .orElse(providers.environmentVariable("MARKSCENE_LOCAL_VLM_MODEL_URL"))
-        .orElse("https://huggingface.co/google/gemma-3n-E2B-it-litert-lm/resolve/main/gemma-3n-E2B-it-int4.litertlm")
-    val localVlmModelName = providers.gradleProperty("MARKSCENE_LOCAL_VLM_MODEL_NAME")
-        .orElse(providers.environmentVariable("MARKSCENE_LOCAL_VLM_MODEL_NAME"))
-        .orElse("Gemma 3n E2B (INT4)")
-    val localVlmModelFileName = providers.gradleProperty("MARKSCENE_LOCAL_VLM_MODEL_FILENAME")
-        .orElse(providers.environmentVariable("MARKSCENE_LOCAL_VLM_MODEL_FILENAME"))
-        .orElse("gemma-3n-E2B-it-int4.litertlm")
-    val localVlmModelSizeMb = providers.gradleProperty("MARKSCENE_LOCAL_VLM_MODEL_SIZE_MB")
-        .orElse(providers.environmentVariable("MARKSCENE_LOCAL_VLM_MODEL_SIZE_MB"))
-        .orElse("3660")
-    val localVlmModelLicenseUrl = providers.gradleProperty("MARKSCENE_LOCAL_VLM_MODEL_LICENSE_URL")
-        .orElse(providers.environmentVariable("MARKSCENE_LOCAL_VLM_MODEL_LICENSE_URL"))
-        .orElse("https://huggingface.co/google/gemma-3n-E2B-it-litert-lm")
-
     defaultConfig {
         applicationId = "com.markscene.app"
         minSdk = 26
@@ -41,11 +23,6 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
-        buildConfigField("String", "LOCAL_VLM_MODEL_URL", "\"${localVlmModelUrl.get().replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-        buildConfigField("String", "LOCAL_VLM_MODEL_NAME", "\"${localVlmModelName.get().replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-        buildConfigField("String", "LOCAL_VLM_MODEL_FILENAME", "\"${localVlmModelFileName.get().replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-        buildConfigField("long", "LOCAL_VLM_MODEL_SIZE_MB", "${localVlmModelSizeMb.get().toLongOrNull() ?: 0L}L")
-        buildConfigField("String", "LOCAL_VLM_MODEL_LICENSE_URL", "\"${localVlmModelLicenseUrl.get().replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         // APK 용량 다이어트 + CI 에뮬레이터 호환(x86_64 포함)
         ndk {
             abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
@@ -121,6 +98,23 @@ android {
     composeCompiler {
         enableStrongSkippingMode = true
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // 화면 시험은 그림을 새로 찍기만 한다(build/screens). 견주지는 않는다.
+                it.systemProperty("roborazzi.test.record", "true")
+                // Robolectric 이 실행 중에 받는 안드로이드 jar(200MB). Maven Central 이 GitHub 러너에
+                // 429 를 돌려줄 때가 있어 같은 파일을 두는 Google 의 미러에서 받는다.
+                it.systemProperty("robolectric.dependency.repo.id", "maven-central-mirror")
+                it.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2",
+                )
+                it.maxHeapSize = "3g"
+            }
+        }
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -128,50 +122,46 @@ android {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.glance.appwidget)
-    implementation(libs.glance.material3)
-    implementation(libs.play.review)
-    implementation(libs.play.review.ktx)
     implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.androidx.navigation.compose)
+    implementation(libs.glance.appwidget)
     implementation(libs.android.material)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    // 옛 앱이 암호화해 둔 잠금 설정을 한 번 읽는 데만 쓴다.
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.coil.compose)
     implementation(libs.mlkit.image.labeling)
     implementation(libs.mlkit.text.recognition.korean)
-    implementation(libs.mediapipe.tasks.genai)
-    implementation(libs.mediapipe.tasks.core)
-    implementation(libs.androidx.camera.core)
-    implementation(libs.androidx.camera.camera2)
-    implementation(libs.androidx.camera.lifecycle)
-    implementation(libs.androidx.camera.view)
-    implementation(libs.profile.installer)
 
-    // Test dependencies
     testImplementation("junit:junit:4.13.2")
-    testImplementation("androidx.arch.core:core-testing:2.2.0")
-    testImplementation(kotlin("test"))
-    testImplementation(libs.mockk)
-    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-    // Android instrumentation test (app launch smoke test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:core-ktx:1.6.1")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
-    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }

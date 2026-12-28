@@ -29,30 +29,11 @@
 
 - [ ] Current Google Play policy checked.
 - [ ] Current Android permission behavior checked.
-- [ ] Current local model license and Android AI policy checked.
 - [x] Privacy policy URL live (`https://jeiel85.github.io/markscene-android/privacy/` on GitHub Pages).
 - [ ] Contact email works.
 - [x] Release signing configured outside repository (Secrets based automation).
 - [x] No debug logs expose private data (verified in `PRIVACY_AND_SECURITY.md`).
-- [x] Version name and code set (`versionName "2.6.13"`, `versionCode 273`).
-
-## Current Implementation Status
-
-| Component | Status |
-|-----------|--------|
-| Version | v2.6.13 (2026-12-26) |
-| CameraX Capture | ✅ Implemented |
-| Photo Picker Import | ✅ Implemented |
-| ML Kit Local Tagging | ✅ Implemented (fallback to mock) |
-| Local VLM Advanced Analysis | ✅ Implemented (app-downloaded approved MediaPipe-compatible model) |
-| Room Database | ✅ Implemented |
-| External AI API Key Input | ❌ Removed |
-| Encrypted Model Token Storage | ✅ Implemented (EncryptedSharedPreferences) |
-| Privacy Policy | ✅ Draft Complete |
-| LICENSE | ✅ MIT Added |
-| Unit Tests | ⚠️ Basic tests added (CI runs `testDebugUnitTest`) |
-| Integration Tests | ✅ Emulator `connectedDebugAndroidTest` automation |
-| CI Pipeline | ✅ lint + unit test + assembleDebug + emulator integration/smoke + release APK automation |
+- [x] Version name and code set (`versionName "3.0.0"`, `versionCode 300`).
 
 ## Notes
 

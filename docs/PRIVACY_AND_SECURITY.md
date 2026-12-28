@@ -1,126 +1,31 @@
-# Privacy and Security
+# 개인정보와 보안 원칙
 
-## Privacy Position
+사용자에게 보이는 방침은 [PRIVACY_POLICY.md](PRIVACY_POLICY.md)입니다. 이 문서는 개발할 때 지킬 규칙입니다.
 
-MarkScene is local-first. The basic experience must work without sending user photos, notes, tags, location, or API keys to a developer-owned server.
+## 밖으로 보내지 않습니다
 
-## Data Categories
+- 앱에 인터넷 권한이 없습니다. 라이브러리가 넣는 `INTERNET`은 매니페스트에서 뺍니다. `DiaryDataTest`가 빌드된 앱에 이 권한이 없는지 확인합니다.
+- ML Kit의 사용 통계 전송 통로도 매니페스트에서 뺍니다.
+- 한국어 글자 인식 모델은 Google Play 서비스가 내려받습니다. 앱이 받는 것이 아니며 사진은 전달되지 않습니다.
+- 공유, 백업은 사용자가 고른 앱이나 자리로만 나갑니다.
 
-### Stored On Device
+## 사진
 
-- Selected or captured image reference or app-owned image copy.
-- User-created title.
-- User-created memo.
-- Tag suggestions.
-- User-confirmed tags.
-- Analysis metadata.
-- Optional local VLM model file downloaded by the app after user action.
-- Optional model-download read token when the configured model source requires license-gated access.
+- 고른 사진만 다룹니다. 갤러리를 훑지 않습니다.
+- 다시 저장하면서 위치를 비롯한 사진 속 정보(EXIF)를 뺍니다. 촬영 시각만 읽어 날짜로 씁니다.
+- 앱 전용 저장소에 두며 시스템 자동 백업(`allowBackup`)을 끕니다. 파일을 따로 암호화하지는 않습니다.
+- 백업 ZIP은 암호화하지 않습니다. 백업을 마치면 그렇게 알립니다.
 
-### Sent Outside the Device
+## 잠금
 
-MarkScene does not send photos, prompts, or analysis output to an external AI provider.
+- 생체 인증이나 기기 비밀번호로 엽니다. 다른 앱에 다녀오면 다시 잠그고, 사진을 고르러 다녀올 때는 잠그지 않습니다.
+- 2.x의 잠금 설정을 이어받습니다. 읽지 못하면 잠근 채로 시작합니다.
+- 기기에 잠금 수단이 없으면 잠그지 않습니다.
 
-Network access is used only for app-requested model download from the configured HTTPS model source. If the source requires authorization, the download-only read token is sent to that model host as an Authorization header.
+## 로그
 
-The MVP must not send data to a developer-owned backend.
+사진, 글, 파일 경로, 인식 결과를 남기지 않습니다. 오류는 종류 이름만 남깁니다.
 
-### Processed On Device For Advanced Local AI
+## 저장소에 넣지 않는 것
 
-When a local VLM model is configured:
-
-- The selected image is analyzed on device.
-- The prompt and model output stay on device.
-- The model file is stored in app-private storage.
-- Results are still suggestions and can be wrong.
-
-## Token Rules
-
-- External AI analysis API keys are not supported.
-- Model-download tokens are optional and used only for license-gated model downloads.
-- Model-download tokens must be stored only on the device.
-- Model-download tokens must be encrypted using Android Keystore-backed storage or equivalent.
-- Model-download tokens must never be logged.
-- Model-download tokens must never be committed.
-- Model-download tokens must never be included in crash reports.
-- Model-download tokens must be deletable from settings.
-
-## Photo Handling Rules
-
-- Do not automatically upload photos.
-- Do not scan the whole gallery.
-- Do not process photos that the user did not capture or select.
-- Use Android Photo Picker for gallery selection.
-- Store app-created images in app-specific storage unless export is explicitly added.
-- Allow users to delete saved records.
-
-## Location Rules
-
-Location is out of scope for MVP unless explicitly approved.
-
-If added later:
-
-- Must be optional.
-- Must be user-initiated.
-- Must not run in the background.
-- Must be clearly explained.
-- Must be removable from a record.
-
-## User-Facing Warnings
-
-### First Run
-
-Suggested copy:
-
-```text
-MarkScene creates searchable records from photos.
-Basic tagging works on your device.
-Advanced AI analysis uses a local model when you download one.
-```
-
-### Before Local VLM Analysis
-
-Suggested copy:
-
-```text
-This image will be analyzed by the local AI model on this device.
-It will not be sent to an external server, but analysis may take time and the result is only a suggestion.
-```
-
-### Model Download Token Setup
-
-Suggested copy:
-
-```text
-Your model download token is stored only on this device and is used only to download the selected local AI model.
-MarkScene does not use this token for photo analysis.
-```
-
-## Logging Rules
-
-Never log:
-
-- Model download tokens.
-- Full prompts.
-- Image bytes.
-- Base64 images.
-- AI response bodies containing private content.
-- Local VLM raw responses containing private content.
-- Local file paths that may expose user information.
-
-## Open Source Repository Safety
-
-Do not commit:
-
-- Real API keys.
-- Signing keys.
-- Keystores.
-- `local.properties`.
-- `.env`.
-- `secrets.properties`.
-- Generated release artifacts containing secrets.
-
-## Release Reminder
-
-Before publishing, verify the current Google Play policies, Android permission requirements, AI provider terms, and privacy policy wording. Policy requirements can change.
-
+토큰, 키스토어, `local.properties`, `.env`, `secrets.properties`, 실제 사용자의 사진. 시험용 사진은 이 저장소를 위해 만든 그림만 씁니다.

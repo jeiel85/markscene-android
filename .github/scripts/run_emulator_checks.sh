@@ -40,6 +40,8 @@ retry_adb_install() {
 wait_for_emulator
 retry_adb_install app/build/outputs/apk/debug/app-debug.apk
 retry_adb_install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+# 위젯 시험이 홈 화면처럼 위젯을 놓을 수 있게 한다.
+adb shell appwidget grantbind --package com.markscene.app --user 0
 # `am instrument` 는 테스트가 실패해도 0 으로 끝나므로, 출력에서 통과 여부를 직접 확인한다.
 instrument_output="$(adb shell am instrument -w com.markscene.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r')"
 echo "$instrument_output"
@@ -47,5 +49,21 @@ if ! grep -q '^OK (' <<<"$instrument_output"; then
   echo "Instrumentation tests did not pass"
   exit 1
 fi
+
+# 릴리스 빌드(R8)를 켜서 몇 초 뒤에도 살아 있는지, 첫 화면이 어떤지 본다.
+mkdir -p device-out
+adb uninstall com.markscene.app.test >/dev/null || true
+adb uninstall com.markscene.app >/dev/null || true
+retry_adb_install app/build/outputs/apk/release/app-release.apk
+adb logcat -c
 adb shell am start -W -n com.markscene.app/.MainActivity
-adb shell pidof com.markscene.app
+sleep 8
+adb exec-out screencap -p > device-out/release-first-screen.png
+adb logcat -d > device-out/logcat.txt
+if ! adb shell pidof com.markscene.app; then
+  grep -A40 'FATAL EXCEPTION' device-out/logcat.txt || true
+  echo "Release build did not stay alive"
+  exit 1
+fi
+
+python3 .github/scripts/check_lock.py device-out

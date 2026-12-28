@@ -9,58 +9,93 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  lint:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/wrapper-validation@v3
+      - uses: gradle/actions/setup-gradle@v3
+      - run: chmod +x gradlew
+      - run: ./gradlew :app:lintDebug
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v3
+      - run: chmod +x gradlew
+      - run: ./gradlew :app:testDebugUnitTest
+      # 화면 시험이 찍은 그림. 사람이 내려받아 본다.
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          distribution: temurin
-          java-version: '17'
+          name: screens
+          path: app/build/screens
+      # DB 의 표를 바꾸고 스키마 파일을 커밋하지 않은 것을 잡는다.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schemas
+          path: app/schemas
+      - name: Room schema is committed
+        run: test -z "$(git status --porcelain app/schemas)" || { git status --porcelain app/schemas; echo "::error::app/schemas 를 커밋하세요(아티팩트 schemas)"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: unit-reports
+          path: app/build/reports/tests
 
-      - name: Validate Gradle Wrapper
-        uses: gradle/actions/wrapper-validation@v3
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-
-      - name: Lint
-        run: ./gradlew :app:lintDebug
-
-      - name: Unit Test
-        run: ./gradlew :app:testDebugUnitTest
-
+  device:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v3
+      - run: chmod +x gradlew
       - name: Restore debug keystore
         run: |
           mkdir -p keystore
           echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > keystore/debug.keystore
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
-
-      - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug
-
-      - name: Build Debug Android Test APK
-        run: ./gradlew :app:assembleDebugAndroidTest --stacktrace
-
+      # 릴리스 빌드(R8)도 여기서 실제로 켜 본다. 서명은 디버그 키로 한다.
+      - name: Build
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+        env:
+          RELEASE_STORE_FILE: ${{ github.workspace }}/keystore/debug.keystore
+          RELEASE_STORE_PASSWORD: android
+          RELEASE_KEY_ALIAS: androiddebugkey
+          RELEASE_KEY_PASSWORD: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/build/outputs/apk/*/*.apk
       - name: Enable KVM for emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-
-      - name: Run integration tests and launch smoke test on emulator
-        uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
           arch: x86_64
           profile: pixel_4
           script: bash .github/scripts/run_emulator_checks.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device
+          path: device-out

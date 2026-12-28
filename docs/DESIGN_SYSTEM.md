@@ -1,101 +1,43 @@
-# Design System
+# 디자인
 
-## Design Direction
+사진이 주인공이고 앱은 종이와 날짜 도장만 보탭니다. 카드, 그림자, 둥근 상자로 화면을 채우지 않습니다.
 
-MarkScene should feel fast, calm, modern, and trustworthy.
+## 이 앱만의 것 두 가지
 
-Use Material 3 and a card/chip-based UI.
+1. **지면 색은 그날 사진에서 나옵니다.** 대표 사진의 색을 옅게 풀어 종이색을, 짙게 눌러 글씨색을 만듭니다(`PageColour`). 옆 날로 넘기면 색이 이어지며 바뀝니다. 글씨 대비는 본문 7:1, 보조 글씨 4.5:1 이상을 지키고 `DomainTest`가 확인합니다.
+2. **날짜는 필름 카메라의 도장입니다.** 주황(`#FF6A2B`) 7획 숫자를 사진 구석에 찍습니다(`Stamp`). 주황은 도장, 사진 넣기 단추, 오늘 표시, 글 커서에만 씁니다.
 
-## Visual Principles
+## 배치
 
-- Large photo previews.
-- Clean cards.
-- Rounded corners.
-- Clear spacing.
-- Minimal clutter.
-- Fast state transitions.
-- Strong empty states.
-- Bottom-friendly actions.
+- 하루의 대표 사진이 화면 끝까지 맨 위에 닿고, 그 아래 날짜와 글, 나머지 사진이 이어집니다.
+- 사진을 자르지 않습니다. 비율에 맞춰 한 줄에 1~3장을 놓습니다(`PageLayout`). 자르는 곳은 맨 위 사진, 달력 칸, 지난 해 이날뿐입니다.
+- 사진 사이 4dp, 글의 옆 여백 20dp.
+- 가로로 넓은 화면은 펼친 책처럼 왼쪽에 대표 사진, 오른쪽에 나머지를 놓습니다.
 
-## Theme
+## 글씨
 
-Support:
+Pretendard Variable 하나를 씁니다. 크기는 `Look.kt`의 `Type`에만 정합니다.
 
-- Light mode.
-- Dark mode.
-- Dynamic color when available.
+| 이름 | 쓰는 곳 |
+| --- | --- |
+| `day` 34/800 | 날짜, 화면 제목 |
+| `title` 24/800 | 작은 제목, 찾기 낱말 |
+| `note` 17/400, 줄 높이 29 | 하루 글 |
+| `caption` 14/500 | 사진 글 |
+| `label` 15/600 | 단추, 요일 |
+| `small` 12/500 | 달력 숫자 |
 
-Avoid custom complex theming in MVP.
+## 쓰기
 
-## Components
+글은 지면 위에 바로 씁니다. 편집 화면도 저장 단추도 없고, 쓰는 대로 저장합니다.
 
-### Record Card
+## 움직임
 
-Contains:
+- 사진을 누르면 그 자리에서 커지며 열립니다.
+- 날은 옆으로 넘깁니다.
+- 기기에서 애니메이션을 끄면 따릅니다.
 
-- Thumbnail.
-- Title or auto-generated fallback.
-- Top 3 to 5 tags.
-- Date.
+## 확인
 
-### Tag Chip
-
-States:
-
-- Suggested.
-- User-confirmed.
-- User-created.
-- Advanced AI.
-
-MVP may use the same visual style for all states, but the data model should preserve source and confirmation status.
-
-### Primary Capture Button
-
-The capture/import actions should be visually prominent.
-
-### Analysis Status
-
-Use inline status cards instead of blocking full-screen loading where possible.
-
-Examples:
-
-```text
-Generating local tags...
-Advanced analysis failed. Local tags are still available.
-No tags found. Add one manually.
-```
-
-## Suggested Navigation
-
-MVP can use simple navigation:
-
-- Home.
-- Search.
-- Settings.
-- Record detail.
-- Create/edit record.
-
-Bottom navigation is optional. A simple top-level home with action buttons is acceptable for the first version.
-
-## Copywriting Rules
-
-Use cautious wording:
-
-- "Detected tags"
-- "Suggested tags"
-- "May contain"
-- "Appears to be"
-
-Avoid overpromising:
-
-- Do not say "all objects".
-- Do not say "exact count".
-- Do not say "guaranteed location".
-
-## Accessibility
-
-- Provide content descriptions for images and buttons.
-- Ensure text contrast is acceptable.
-- Support larger font sizes where practical.
-- Do not rely on color alone for important state.
-
+- 누르는 곳은 48dp 이상, 사진에는 낭독기가 읽을 이름을 붙입니다.
+- 밝은·어두운 화면, 글자 크기 1.6배, 태블릿 가로를 `ScreensTest`가 찍습니다. 화면을 고쳤으면 그림을 직접 봅니다.
