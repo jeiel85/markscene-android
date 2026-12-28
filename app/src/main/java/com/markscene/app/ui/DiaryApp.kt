@@ -83,6 +83,7 @@ import com.markscene.app.domain.PageColour
 import com.markscene.app.domain.Photo
 import java.io.File
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -127,9 +128,11 @@ fun DiaryApp(model: DiaryViewModel, host: Host) {
     val latest = rememberUpdatedState(pages)
     LaunchedEffect(Unit) {
         model.jumps.collect { day ->
+            val inDiary = tab == Tab.Diary
             tab = Tab.Diary
             val index = snapshotFlow { latest.value.indexOfFirst { it.day == day }.takeIf { it >= 0 } }.filterNotNull().first()
-            if ((pager.currentPage - index).absoluteValue <= 2) pager.animateScrollToPage(index) else pager.scrollToPage(index)
+            // 달력이나 찾기에 있는 동안 날이 늘거나 줄면, 넘기는 움직임이 보던 지면으로 되돌아가 다른 날이 펼쳐진다. 그때는 바로 펼친다.
+            if (inDiary && (pager.currentPage - index).absoluteValue <= 2) pager.animateScrollToPage(index) else pager.scrollToPage(index)
         }
     }
 
@@ -212,6 +215,10 @@ fun DiaryApp(model: DiaryViewModel, host: Host) {
                     BottomBar(tab, busy, { chosen ->
                         // 일기에 있을 때 다시 누르면 마지막 지면으로 간다.
                         if (tab == Tab.Diary && chosen == Tab.Diary) scope.launch { pager.animateScrollToPage(pages.lastIndex) }
+                        // 달력은 보고 있던 날의 달에서 열린다.
+                        if (tab != Tab.Months && chosen == Tab.Months) {
+                            months.requestScrollToItem(monthsOf(pages, today).indexOf(YearMonth.from(current.day)).coerceAtLeast(0))
+                        }
                         tab = chosen
                     }, add)
                 }

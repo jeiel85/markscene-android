@@ -40,6 +40,8 @@ retry_adb_install() {
 wait_for_emulator
 retry_adb_install app/build/outputs/apk/debug/app-debug.apk
 retry_adb_install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+# 위젯 시험이 홈 화면처럼 위젯을 놓을 수 있게 한다.
+adb shell appwidget grantbind --package com.markscene.app --user 0
 # `am instrument` 는 테스트가 실패해도 0 으로 끝나므로, 출력에서 통과 여부를 직접 확인한다.
 instrument_output="$(adb shell am instrument -w com.markscene.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r')"
 echo "$instrument_output"
@@ -63,3 +65,5 @@ if ! adb shell pidof com.markscene.app; then
   echo "Release build did not stay alive"
   exit 1
 fi
+
+python3 .github/scripts/check_lock.py device-out

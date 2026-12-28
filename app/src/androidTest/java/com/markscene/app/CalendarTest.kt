@@ -99,5 +99,11 @@ class CalendarTest {
         assertOpen(first)
         openMonths()
         compose.onNode(cell(first)).assertIsDisplayed()
+
+        val today = LocalDate.now()
+        model.open(today)
+        assertOpen(today)
+        openMonths()
+        compose.onNode(cell(today)).assertIsDisplayed()
     }
 }

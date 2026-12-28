@@ -51,14 +51,14 @@
     <string name="moved_old_failed">Couldn’t move earlier records. They are still safe</string>
     <string name="lock">Lock diary</string>
     <string name="lock_about">Locks when you leave the app. Opens with fingerprint, face, or screen lock.</string>
-    <string name="lock_unavailable">Set up a screen lock on this phone first</string>
+    <string name="lock_unavailable">Set up a screen lock on this device first</string>
     <string name="lock_prompt">Confirm it’s you to open the diary</string>
     <string name="lock_failed">Couldn’t confirm</string>
     <string name="unlock">Open diary</string>
     <string name="hide_screen">Block screenshots</string>
     <string name="hide_screen_about">Keeps the diary out of screenshots and screen recordings.</string>
     <string name="backup">Make a backup file</string>
-    <string name="backup_never">No backup yet. If you change phones, the diary is lost.</string>
+    <string name="backup_never">No backup yet. If you change devices, the diary is lost.</string>
     <string name="backup_last">Last backup %1$s</string>
     <string name="backup_done">Backed up %1$d photos. The file is not locked, so keep it somewhere safe.</string>
     <string name="backup_failed">Couldn’t back up</string>

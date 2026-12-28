@@ -52,14 +52,14 @@
     <string name="moved_old_failed">예전 기록을 옮기지 못했습니다. 기록은 그대로 있습니다</string>
     <string name="lock">일기 잠그기</string>
     <string name="lock_about">앱을 나가면 잠급니다. 지문이나 화면 잠금으로 엽니다.</string>
-    <string name="lock_unavailable">먼저 휴대폰의 화면 잠금을 설정해 주세요</string>
+    <string name="lock_unavailable">먼저 이 기기의 화면 잠금을 설정해 주세요</string>
     <string name="lock_prompt">일기를 열려면 본인 확인이 필요합니다</string>
     <string name="lock_failed">확인하지 못했습니다</string>
     <string name="unlock">일기 열기</string>
     <string name="hide_screen">화면 캡처 막기</string>
     <string name="hide_screen_about">캡처와 화면 녹화에 일기가 나오지 않습니다.</string>
     <string name="backup">백업 파일 만들기</string>
-    <string name="backup_never">아직 백업한 적이 없습니다. 휴대폰을 바꾸면 일기가 사라집니다.</string>
+    <string name="backup_never">아직 백업한 적이 없습니다. 기기를 바꾸면 일기가 사라집니다.</string>
     <string name="backup_last">마지막 백업 %1$s</string>
     <string name="backup_done">사진 %1$d장을 백업했습니다. 이 파일은 잠겨 있지 않으니 안전한 곳에 두세요.</string>
     <string name="backup_failed">백업하지 못했습니다</string>
