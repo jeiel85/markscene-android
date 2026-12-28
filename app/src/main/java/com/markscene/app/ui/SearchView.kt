@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -68,7 +69,7 @@ fun SearchView(
         value = query to withContext(Dispatchers.Default) { Search.find(pages, query) }
     }
     Column(modifier.fillMaxSize().background(sheet.paper).statusBarsPadding().imePadding()) {
-        Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 12.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Writing(
                 "search-$round", query, onQuery, stringResource(R.string.search_hint), Type.day,
                 Modifier.weight(1f).testTag("search"), singleLine = true,

@@ -43,6 +43,14 @@ jobs:
         with:
           name: screens
           path: app/build/screens
+      # DB 의 표를 바꾸고 스키마 파일을 커밋하지 않은 것을 잡는다.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schemas
+          path: app/schemas
+      - name: Room schema is committed
+        run: test -z "$(git status --porcelain app/schemas)" || { git status --porcelain app/schemas; echo "::error::app/schemas 를 커밋하세요(아티팩트 schemas)"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

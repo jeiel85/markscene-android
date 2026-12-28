@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.markscene.app.R
@@ -145,8 +146,11 @@ fun DateStamp(date: LocalDate, height: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(height * glyphs.width, height).semantics { contentDescription = spoken }) {
         scale(size.height, size.height, pivot = androidx.compose.ui.geometry.Offset.Zero) {
             // 필름에 번진 빛. 밝은 사진 위에서도 숫자가 떨어져 보이게 어두운 테두리를 먼저 깐다.
-            drawPath(path, Color.Black.copy(alpha = 0.22f), style = Stroke(0.16f))
-            drawPath(path, StampOrange.copy(alpha = 0.28f), style = Stroke(0.22f))
+            // 작은 도장은 획이 가늘어 테두리를 더 짙게 둔다.
+            val small = height < 16.dp
+            drawPath(path, Color.Black.copy(alpha = if (small) 0.3f else 0.12f), style = Stroke(if (small) 0.5f else 0.34f))
+            drawPath(path, Color.Black.copy(alpha = if (small) 0.5f else 0.3f), style = Stroke(if (small) 0.26f else 0.16f))
+            drawPath(path, StampOrange.copy(alpha = 0.28f), style = Stroke(if (small) 0.1f else 0.18f))
             drawPath(path, StampOrange)
             drawPath(path, Color(0xFFFFD0A8).copy(alpha = 0.55f), style = Stroke(0.02f))
         }

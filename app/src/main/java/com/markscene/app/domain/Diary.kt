@@ -110,16 +110,25 @@ object Search {
             .take(limit)
             .map { it.key }
 
-    private fun fields(p: Photo) = listOf(p.caption, p.place, p.tags.joinToString(" "), p.words)
+    private fun fields(p: Photo) = listOf(p.caption, p.place, p.tags.joinToString(" · "), p.words)
 
-    /** 왜 나왔는지 보여 줄 한 줄. */
-    private fun snippet(p: Photo, terms: List<String>): String =
-        cut(fields(p).firstOrNull { f -> terms.any { it in f.lowercase() } } ?: p.caption, terms)
+    /** 사진 밑에 보여 줄 한 줄. 글이나 사진 속 글자에서 찾았으면 그 자리를, 태그나 장소면 사진 글을 먼저 보인다. */
+    private fun snippet(p: Photo, terms: List<String>): String {
+        fun has(text: String) = terms.any { it in text.lowercase() }
+        return cut(
+            when {
+                has(p.caption) -> p.caption
+                has(p.words) -> p.words
+                else -> p.caption.ifBlank { fields(p).firstOrNull(::has).orEmpty() }
+            },
+            terms
+        )
+    }
 
     private fun cut(source: String, terms: List<String>): String {
         val line = source.replace(Regex("\\s+"), " ").trim()
         val at = terms.map { line.lowercase().indexOf(it) }.filter { it >= 0 }.minOrNull() ?: 0
-        val from = (at - 12).coerceAtLeast(0)
+        val from = if (at <= 24) 0 else at - 12
         val to = minOf(line.length, from + 60)
         return (if (from > 0) "…" else "") + line.substring(from, to) + (if (to < line.length) "…" else "")
     }

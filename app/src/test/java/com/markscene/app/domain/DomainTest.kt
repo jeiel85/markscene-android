@@ -168,6 +168,10 @@ class DiaryTest {
     }
 
     @Test
+    fun `a short note is shown whole`() =
+        assertEquals("하루 종일 누워 있었다. 겨울 감기.", Search.find(listOf(DayPage(today, note = "하루 종일 누워 있었다. 겨울 감기.")), "겨울").single().snippet)
+
+    @Test
     fun `snippet shows the matching part`() {
         val note = "가".repeat(100) + "찾는말" + "나".repeat(100)
         val hit = Search.find(listOf(DayPage(today, note = note)), "찾는말").single()
